@@ -1,0 +1,209 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using SipIntercom.Core;
+using SIPSorceryMedia.Abstractions;
+
+namespace SipIntercom.App;
+
+public partial class MainWindow : Window
+{
+    private readonly IntercomPhone _phone;
+    private readonly IntercomConfig _config;
+    private readonly bool _videoAvailable;
+    private readonly Ringtone _ringtone;
+
+    private WriteableBitmap? _videoBitmap;
+    private VideoFrame? _pendingFrame;
+    private int _renderScheduled;
+
+    public MainWindow(IntercomPhone phone, IntercomConfig config, bool videoAvailable)
+    {
+        InitializeComponent();
+
+        _phone = phone;
+        _config = config;
+        _videoAvailable = videoAvailable;
+        _ringtone = new Ringtone(config.Ui.RingtoneFile);
+
+        _phone.RegistrationChanged += (state, detail) => Dispatcher.BeginInvoke(() => ShowRegistration(state, detail));
+        _phone.IncomingCall += caller => Dispatcher.BeginInvoke(() => ShowRinging(caller));
+        _phone.CallConnected += caller => Dispatcher.BeginInvoke(() => ShowCall(caller));
+        _phone.CallEnded += reason => Dispatcher.BeginInvoke(() => ShowIdle(reason));
+        _phone.VideoFrameReceived += OnVideoFrame;
+
+        if (config.Ui.StartMinimized)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        Closing += (_, _) =>
+        {
+            _ringtone.Stop();
+            _phone.Hangup();
+        };
+    }
+
+    private void ShowRegistration(RegistrationState state, string? detail)
+    {
+        RegistrationDot.Fill = state switch
+        {
+            RegistrationState.Registered => Brushes.LimeGreen,
+            RegistrationState.Registering => Brushes.Gold,
+            RegistrationState.Failed => Brushes.Red,
+            _ => Brushes.Gray,
+        };
+        RegistrationText.Text = state switch
+        {
+            RegistrationState.Registered => detail ?? "Angemeldet",
+            RegistrationState.Registering => detail ?? "Anmeldung …",
+            RegistrationState.Failed => $"Anmeldung fehlgeschlagen: {detail}",
+            _ => detail ?? "Nicht angemeldet",
+        };
+    }
+
+    private void ShowRinging(CallerInfo caller)
+    {
+        RingingName.Text = caller.DisplayName;
+        AcceptButton.IsEnabled = true;
+        RejectButton.IsEnabled = true;
+        SetPanel(RingingPanel);
+        BringToFront();
+        _ringtone.Start();
+    }
+
+    private void ShowCall(CallerInfo caller)
+    {
+        _ringtone.Stop();
+        CallName.Text = caller.DisplayName;
+        MuteButton.IsChecked = false;
+        DoorButton.IsEnabled = true;
+        CallStatusText.Text = "";
+        VideoImage.Source = null;
+        _videoBitmap = null;
+        NoVideoText.Text = _videoAvailable ? "Warte auf Video …" : "Video nicht verfügbar (FFmpeg fehlt)";
+        NoVideoText.Visibility = Visibility.Visible;
+        SetPanel(CallPanel);
+    }
+
+    private void ShowIdle(string reason)
+    {
+        _ringtone.Stop();
+        LastEventText.Text = $"{DateTime.Now:HH:mm}  {reason}";
+        VideoImage.Source = null;
+        _videoBitmap = null;
+        SetPanel(IdlePanel);
+        Topmost = false;
+    }
+
+    private void SetPanel(FrameworkElement panel)
+    {
+        IdlePanel.Visibility = panel == IdlePanel ? Visibility.Visible : Visibility.Collapsed;
+        RingingPanel.Visibility = panel == RingingPanel ? Visibility.Visible : Visibility.Collapsed;
+        CallPanel.Visibility = panel == CallPanel ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void BringToFront()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Topmost = _config.Ui.TopmostDuringCall;
+        Activate();
+        Focus();
+    }
+
+    private async void Accept_Click(object sender, RoutedEventArgs e)
+    {
+        AcceptButton.IsEnabled = false;
+        RejectButton.IsEnabled = false;
+        _ringtone.Stop();
+
+        if (!await _phone.AcceptAsync())
+        {
+            // CallEnded switches back to the idle view.
+            AcceptButton.IsEnabled = true;
+            RejectButton.IsEnabled = true;
+        }
+    }
+
+    private void Reject_Click(object sender, RoutedEventArgs e)
+    {
+        _ringtone.Stop();
+        _phone.Reject();
+    }
+
+    private void Hangup_Click(object sender, RoutedEventArgs e) => _phone.Hangup();
+
+    private void Mute_Click(object sender, RoutedEventArgs e) =>
+        _phone.SetMuted(MuteButton.IsChecked == true);
+
+    private async void Door_Click(object sender, RoutedEventArgs e)
+    {
+        DoorButton.IsEnabled = false;
+        CallStatusText.Text = "Tür wird geöffnet …";
+        try
+        {
+            bool sent = await _phone.OpenDoorAsync();
+            CallStatusText.Text = sent
+                ? $"Tür-Code gesendet ({DateTime.Now:HH:mm:ss})"
+                : "Tür-Code konnte nicht gesendet werden. Door.DtmfMode prüfen (siehe Log).";
+        }
+        catch (Exception ex)
+        {
+            CallStatusText.Text = $"Fehler beim Senden des Tür-Codes: {ex.Message}";
+        }
+        finally
+        {
+            DoorButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Called on a background thread for every decoded frame; renders the newest one.</summary>
+    private void OnVideoFrame(VideoFrame frame)
+    {
+        _pendingFrame = frame;
+        if (Interlocked.Exchange(ref _renderScheduled, 1) == 0)
+        {
+            Dispatcher.BeginInvoke(RenderPendingFrame);
+        }
+    }
+
+    private void RenderPendingFrame()
+    {
+        Interlocked.Exchange(ref _renderScheduled, 0);
+        var frame = Interlocked.Exchange(ref _pendingFrame, null);
+        if (frame == null || CallPanel.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        PixelFormat format = frame.PixelFormat switch
+        {
+            VideoPixelFormatsEnum.Bgra => PixelFormats.Bgra32,
+            VideoPixelFormatsEnum.Rgb => PixelFormats.Rgb24,
+            _ => PixelFormats.Bgr24,
+        };
+
+        if (_videoBitmap == null || _videoBitmap.PixelWidth != frame.Width ||
+            _videoBitmap.PixelHeight != frame.Height || _videoBitmap.Format != format)
+        {
+            _videoBitmap = new WriteableBitmap(frame.Width, frame.Height, 96, 96, format, null);
+            VideoImage.Source = _videoBitmap;
+            NoVideoText.Visibility = Visibility.Collapsed;
+        }
+
+        int needed = frame.Stride * (frame.Height - 1) + frame.Width * (format.BitsPerPixel / 8);
+        if (frame.Buffer.Length < needed)
+        {
+            return;
+        }
+
+        _videoBitmap.WritePixels(new Int32Rect(0, 0, frame.Width, frame.Height), frame.Buffer, frame.Stride, 0);
+    }
+}

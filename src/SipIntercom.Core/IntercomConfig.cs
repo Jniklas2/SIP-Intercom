@@ -1,0 +1,179 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SipIntercom.Core;
+
+/// <summary>
+/// Root of <c>appsettings.json</c>.
+/// </summary>
+public sealed class IntercomConfig
+{
+    public SipSettings Sip { get; set; } = new();
+
+    /// <summary>
+    /// Optional. Overrides the name sent by the PBX for a given SIP user / number.
+    /// Leave empty to always use the caller name sent by FreePBX.
+    /// </summary>
+    public List<DoorStationSettings> DoorStations { get; set; } = new();
+
+    public DoorSettings Door { get; set; } = new();
+
+    public AudioSettings Audio { get; set; } = new();
+
+    public UiSettings Ui { get; set; } = new();
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+    };
+
+    public static IntercomConfig Parse(string json)
+    {
+        var config = JsonSerializer.Deserialize<IntercomConfig>(json, JsonOptions)
+            ?? throw new ConfigException("Die Konfiguration ist leer.");
+        config.Validate();
+        return config;
+    }
+
+    public static IntercomConfig Load(string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new ConfigException($"Konfigurationsdatei nicht gefunden: {path}");
+        }
+
+        try
+        {
+            return Parse(File.ReadAllText(path));
+        }
+        catch (JsonException ex)
+        {
+            throw new ConfigException($"Konfigurationsdatei ist kein gültiges JSON: {ex.Message}", ex);
+        }
+    }
+
+    public void Validate()
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(Sip.Server)) errors.Add("Sip.Server fehlt.");
+        if (string.IsNullOrWhiteSpace(Sip.Username)) errors.Add("Sip.Username fehlt.");
+        if (Sip.Port is < 1 or > 65535) errors.Add("Sip.Port muss zwischen 1 und 65535 liegen.");
+        if (Sip.LocalPort is < 0 or > 65535) errors.Add("Sip.LocalPort muss zwischen 0 und 65535 liegen.");
+        if (Sip.RegisterExpirySeconds < 60) errors.Add("Sip.RegisterExpirySeconds muss mindestens 60 sein.");
+
+        if (string.IsNullOrWhiteSpace(Door.DtmfCode))
+        {
+            errors.Add("Door.DtmfCode fehlt.");
+        }
+        else if (!Dtmf.TryParse(Door.DtmfCode, out _, out var invalid))
+        {
+            errors.Add($"Door.DtmfCode enthält ungültige Zeichen: '{invalid}'. Erlaubt sind 0-9, *, #, A-D.");
+        }
+
+        foreach (var station in DoorStations)
+        {
+            if (string.IsNullOrWhiteSpace(station.SipUser) || string.IsNullOrWhiteSpace(station.Name))
+            {
+                errors.Add("Jeder Eintrag in DoorStations braucht SipUser und Name.");
+                break;
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ConfigException("Fehler in der Konfiguration:" + Environment.NewLine + string.Join(Environment.NewLine, errors));
+        }
+    }
+}
+
+public enum SipTransportKind
+{
+    Udp,
+    Tcp,
+}
+
+public sealed class SipSettings
+{
+    /// <summary>Host name or IP address of the FreePBX.</summary>
+    public string Server { get; set; } = "";
+
+    public int Port { get; set; } = 5060;
+
+    public SipTransportKind Transport { get; set; } = SipTransportKind.Udp;
+
+    /// <summary>Extension of this program in FreePBX.</summary>
+    public string Username { get; set; } = "";
+
+    /// <summary>Optional, if the auth user differs from the extension.</summary>
+    public string? AuthUsername { get; set; }
+
+    public string Password { get; set; } = "";
+
+    /// <summary>Local SIP port. 0 = choose a free port.</summary>
+    public int LocalPort { get; set; } = 5060;
+
+    public int RegisterExpirySeconds { get; set; } = 300;
+
+    public string EffectiveAuthUsername =>
+        string.IsNullOrWhiteSpace(AuthUsername) ? Username : AuthUsername!;
+}
+
+public sealed class DoorStationSettings
+{
+    public string SipUser { get; set; } = "";
+    public string Name { get; set; } = "";
+}
+
+public enum DtmfMode
+{
+    /// <summary>RTP events as per RFC 2833 / RFC 4733.</summary>
+    Rfc2833,
+
+    /// <summary>SIP INFO with application/dtmf-relay.</summary>
+    Info,
+}
+
+public sealed class DoorSettings
+{
+    /// <summary>DTMF sequence that opens the door, e.g. "0#".</summary>
+    public string DtmfCode { get; set; } = "0#";
+
+    public DtmfMode DtmfMode { get; set; } = DtmfMode.Rfc2833;
+
+    /// <summary>Duration of each tone in milliseconds.</summary>
+    public int ToneDurationMs { get; set; } = 160;
+
+    /// <summary>Pause between two tones in milliseconds.</summary>
+    public int TonePauseMs { get; set; } = 120;
+}
+
+public sealed class AudioSettings
+{
+    /// <summary>Name (or part of it) of the microphone. Empty = Windows default.</summary>
+    public string? InputDevice { get; set; }
+
+    /// <summary>Name (or part of it) of the speaker. Empty = Windows default.</summary>
+    public string? OutputDevice { get; set; }
+}
+
+public sealed class UiSettings
+{
+    /// <summary>Optional WAV file to use as ringtone. Empty = built-in tone.</summary>
+    public string? RingtoneFile { get; set; }
+
+    /// <summary>Keep the window on top of other windows while a call rings or is active.</summary>
+    public bool TopmostDuringCall { get; set; } = true;
+
+    /// <summary>Start minimized; the window pops up when a call comes in.</summary>
+    public bool StartMinimized { get; set; } = false;
+}
+
+public sealed class ConfigException : Exception
+{
+    public ConfigException(string message) : base(message) { }
+    public ConfigException(string message, Exception inner) : base(message, inner) { }
+}

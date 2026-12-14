@@ -1,0 +1,80 @@
+<Window x:Class="SipIntercom.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SIP-Intercom"
+        Width="760" Height="600" MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterScreen"
+        Background="#1E1E1E"
+        FontFamily="Segoe UI">
+
+    <Window.Resources>
+        <Style x:Key="MuteButton" TargetType="ToggleButton" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="Background" Value="#546E7A" />
+            <Setter Property="Content" Value="Stumm" />
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="#EF6C00" />
+                    <Setter Property="Content" Value="Stumm (aktiv)" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <!-- Bereit / wartet auf Anrufe -->
+        <StackPanel x:Name="IdlePanel" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="SIP-Intercom" FontSize="30" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                <Ellipse x:Name="RegistrationDot" Width="12" Height="12" Fill="Gray" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="RegistrationText" Text="Starte …" Foreground="#CCCCCC" FontSize="15" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock x:Name="LastEventText" Foreground="#888888" FontSize="13" Margin="0,12,0,0" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Es klingelt -->
+        <Grid x:Name="RingingPanel" Visibility="Collapsed" Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Es klingelt an der" Foreground="#BBBBBB" FontSize="18" HorizontalAlignment="Center" />
+                <TextBlock x:Name="RingingName" Foreground="White" FontSize="44" FontWeight="Bold"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button x:Name="AcceptButton" Content="Annehmen" Background="#2E7D32" Style="{StaticResource ActionButton}" Click="Accept_Click" />
+                <Button x:Name="RejectButton" Content="Ablehnen" Background="#C62828" Style="{StaticResource ActionButton}" Click="Reject_Click" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Im Gespräch -->
+        <Grid x:Name="CallPanel" Visibility="Collapsed" Margin="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="CallName" Foreground="White" FontSize="24" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" Margin="0,0,0,8" TextTrimming="CharacterEllipsis" />
+
+            <Border Grid.Row="1" Background="Black" CornerRadius="6">
+                <Grid>
+                    <TextBlock x:Name="NoVideoText" Text="Warte auf Video …" Foreground="#777777" FontSize="16"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image x:Name="VideoImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="LowQuality" />
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                <ToggleButton x:Name="MuteButton" Style="{StaticResource MuteButton}" Click="Mute_Click" />
+                <Button x:Name="HangupButton" Content="Auflegen" Background="#C62828" Style="{StaticResource ActionButton}" Click="Hangup_Click" />
+                <Button x:Name="DoorButton" Content="Tür öffnen" Background="#1565C0" Style="{StaticResource ActionButton}" Click="Door_Click" />
+            </StackPanel>
+
+            <TextBlock x:Name="CallStatusText" Grid.Row="3" Foreground="#AAAAAA" FontSize="13" HorizontalAlignment="Center" MinHeight="18" />
+        </Grid>
+    </Grid>
+</Window>

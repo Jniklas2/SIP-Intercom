@@ -1,0 +1,94 @@
+name: Release
+
+# Ein Release entsteht auf zwei Wegen:
+#   1. Tag pushen:            git tag v1.0.0 && git push origin v1.0.0
+#   2. Manuell in GitHub:     Actions -> Release -> "Run workflow" -> Version eingeben (z. B. 1.0.0)
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, z. B. 1.0.0 (der Tag v<Version> wird angelegt)'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  # FFmpeg 8.1 (LGPL, shared) passend zu FFmpeg.AutoGen 8.1 in SIPSorceryMedia.FFmpeg.
+  # Für einen festen Stand hier die URL eines bestimmten BtbN-Autobuilds eintragen.
+  FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-shared-8.1.zip
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version bestimmen
+        id: version
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $v = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_VERSION } else { $env:REF_NAME }
+          $v = $v.Trim().TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Ungültige Version '$v' (erwartet z. B. 1.0.0 oder 1.0.0-beta.1)" }
+          "version=$v"                                              >> $env:GITHUB_OUTPUT
+          "tag=v$v"                                                 >> $env:GITHUB_OUTPUT
+          "prerelease=$(if ($v.Contains('-')) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+
+      - name: Restore
+        run: dotnet restore SipIntercom.sln
+
+      - name: Test
+        run: dotnet test SipIntercom.sln -c Release --no-restore
+
+      - name: Publish
+        run: >
+          dotnet publish src/SipIntercom.App/SipIntercom.App.csproj
+          -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.version }}
+          -o publish
+
+      - name: FFmpeg hinzufügen
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-extract
+          $root = Get-ChildItem ffmpeg-extract -Directory | Select-Object -First 1
+          New-Item -ItemType Directory -Path publish/ffmpeg | Out-Null
+          Copy-Item "$($root.FullName)/bin/*.dll" publish/ffmpeg/
+          Copy-Item "$($root.FullName)/LICENSE.txt" publish/ffmpeg/LICENSE.txt -ErrorAction SilentlyContinue
+          if (-not (Test-Path publish/ffmpeg/avcodec-*.dll)) { throw 'avcodec DLL fehlt im FFmpeg-Paket' }
+          Get-ChildItem publish/ffmpeg
+
+      - name: ZIP erstellen
+        id: zip
+        shell: pwsh
+        run: |
+          Copy-Item README.md publish/README.md
+          $zip = "SipIntercom-${{ steps.version.outputs.version }}-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath $zip
+          "file=$zip" >> $env:GITHUB_OUTPUT
+
+      - name: GitHub-Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: SIP-Intercom ${{ steps.version.outputs.version }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          generate_release_notes: true
+          files: ${{ steps.zip.outputs.file }}
