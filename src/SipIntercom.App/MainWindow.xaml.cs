@@ -31,6 +31,7 @@ public partial class MainWindow : Window
         _phone.CallConnected += caller => Dispatcher.BeginInvoke(() => ShowCall(caller));
         _phone.CallEnded += reason => Dispatcher.BeginInvoke(() => ShowIdle(reason));
         _phone.VideoFrameReceived += OnVideoFrame;
+        _phone.VideoStatusChanged += status => Dispatcher.BeginInvoke(() => ShowVideoStatus(status));
 
         if (config.Ui.StartMinimized)
         {
@@ -84,6 +85,29 @@ public partial class MainWindow : Window
         NoVideoText.Text = _videoAvailable ? "Warte auf Video …" : "Video nicht verfügbar (FFmpeg fehlt)";
         NoVideoText.Visibility = Visibility.Visible;
         SetPanel(CallPanel);
+    }
+
+    private void ShowVideoStatus(VideoStatus status)
+    {
+        if (CallPanel.Visibility != Visibility.Visible || _videoBitmap != null)
+        {
+            return; // Not in a call any more, or the picture is already shown.
+        }
+
+        string? text = status switch
+        {
+            VideoStatus.NotNegotiated => "Kein Video: Die Sprechstelle bzw. FreePBX sendet kein Video (Details im Log).",
+            VideoStatus.Waiting => "Warte auf Video …",
+            VideoStatus.NoData => "Kein Video empfangen. Firewall/Netzwerk und FreePBX-Videoeinstellungen prüfen (Details im Log).",
+            VideoStatus.NotDecodable => "Video kommt an, kann aber nicht angezeigt werden (Details im Log).",
+            _ => null,
+        };
+
+        if (text != null)
+        {
+            NoVideoText.Text = text;
+            NoVideoText.Visibility = Visibility.Visible;
+        }
     }
 
     private void ShowIdle(string reason)

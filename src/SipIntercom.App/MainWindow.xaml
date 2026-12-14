@@ -63,7 +63,8 @@
             <Border Grid.Row="1" Background="Black" CornerRadius="6">
                 <Grid>
                     <TextBlock x:Name="NoVideoText" Text="Warte auf Video …" Foreground="#777777" FontSize="16"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="16" />
                     <Image x:Name="VideoImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="LowQuality" />
                 </Grid>
             </Border>

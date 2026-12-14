@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 using Serilog.Extensions.Logging;
 using SipIntercom.Core;
 using SIPSorceryMedia.FFmpeg;
@@ -21,8 +23,10 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Information by default; Logging.Verbose in appsettings.json switches to Debug once the config is loaded.
+        var levelSwitch = new LoggingLevelSwitch(LogEventLevel.Information);
         Log.Logger = new LoggerConfiguration()
-            .MinimumLevel.Information()
+            .MinimumLevel.ControlledBy(levelSwitch)
             .WriteTo.File(Path.Combine(LogDirectory, "sipintercom-.log"),
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 7)
@@ -47,6 +51,12 @@ public partial class App : Application
                 "SIP-Intercom – Konfiguration", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
+        }
+
+        if (config.Logging.Verbose)
+        {
+            levelSwitch.MinimumLevel = LogEventLevel.Debug;
+            logger.LogInformation("Verbose diagnostic log is on (Logging.Verbose).");
         }
 
         bool videoAvailable = InitialiseFFmpeg(logger);

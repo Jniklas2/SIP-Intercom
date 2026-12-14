@@ -110,7 +110,22 @@ Logdateien: `%LOCALAPPDATA%\SipIntercom\logs\sipintercom-<datum>.log`
   ein anderes Softphone), `LocalPort` auf `0` oder einen anderen Port setzen.
 - **Klingelt nicht:** Windows-Firewall für `SipIntercom.exe` erlauben.
 - **Kein Video:** Video in FreePBX aktivieren und `h264` bei allen beteiligten Extensions erlauben (siehe oben).
-  In der Logdatei steht, welche Medien ausgehandelt wurden.
+  Kommt nach einigen Sekunden kein Bild, zeigt das Fenster den Grund an (kein Video angeboten, keine
+  Videopakete, Video nicht dekodierbar). Das Programm fordert bis dahin selbst neue Schlüsselbilder an
+  (RTCP PLI/FIR und SIP INFO `picture_fast_update`). In der Logdatei steht, welche Medien ausgehandelt wurden.
+
+### Diagnose-Log
+
+Für die Fehlersuche lässt sich in `appsettings.json` ein ausführliches Log einschalten (danach das Programm neu starten):
+
+```jsonc
+"Logging": {
+  "Verbose": true,      // SDP, Codecs, RTP-Adressen, Schlüsselbild-Anforderungen, Video-Statistik alle 5 s
+  "SipMessages": true   // alle SIP-Nachrichten vollständig
+}
+```
+
+Beides ist standardmäßig aus, weil die Logdatei sonst schnell wächst. Nach der Fehlersuche wieder auf `false` stellen.
 - **Tür öffnet nicht:** `DtmfMode` zwischen `rfc2833` und `info` umstellen. Den DTMF-Modus in FreePBX und
   in der Sprechstelle gleich einstellen.
 

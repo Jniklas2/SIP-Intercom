@@ -22,6 +22,8 @@ public sealed class IntercomConfig
 
     public UiSettings Ui { get; set; } = new();
 
+    public LoggingSettings Logging { get; set; } = new();
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -170,6 +172,18 @@ public sealed class UiSettings
 
     /// <summary>Start minimized; the window pops up when a call comes in.</summary>
     public bool StartMinimized { get; set; } = false;
+}
+
+public sealed class LoggingSettings
+{
+    /// <summary>
+    /// Detailed diagnostic log (debug level): SDP, negotiated codecs, RTP endpoints, video statistics,
+    /// key frame requests and SIPSorcery internals. Off by default.
+    /// </summary>
+    public bool Verbose { get; set; } = false;
+
+    /// <summary>Writes every SIP message sent and received to the log. Off by default.</summary>
+    public bool SipMessages { get; set; } = false;
 }
 
 public sealed class ConfigException : Exception
