@@ -515,4 +515,29 @@ public class IntercomPhoneLoopbackTests
         Assert.Equal(System.Net.Sockets.SocketError.Success, sendResult);
         Assert.Equal(door.Session!.VideoStream.GetRTPChannel().RTPPort, sentTo.Port);
     }
+
+    [Fact]
+    public async Task Answers_like_a_classic_sip_phone()
+    {
+        using var phone = new IntercomPhone(Config(), new VideoMediaFactory());
+        var incoming = new TaskCompletionSource<CallerInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        phone.IncomingCall += c => incoming.TrySetResult(c);
+        phone.Start(register: false);
+
+        using var door = new DoorStation();
+        var responses = new ConcurrentQueue<SIPResponse>();
+        door.Transport.SIPResponseInTraceEvent += (local, remote, response) => responses.Enqueue(response);
+        var callTask = door.CallAsync(phone.LocalSipPort, "\"Haustür\" <sip:621@127.0.0.1>", "packetization-mode=1");
+        await WithTimeout(incoming.Task);
+        Assert.True(await WithTimeout(phone.AcceptAsync()));
+        Assert.True(await WithTimeout(callTask));
+
+        var ringing = Assert.Single(responses, r => r.Status == SIPResponseStatusCodesEnum.Ringing);
+        Assert.DoesNotContain(SIPExtensions.Prack, ringing.Header.RequiredExtensions);
+        var ok = responses.First(r => r.Status == SIPResponseStatusCodesEnum.Ok && r.Header.CSeqMethod == SIPMethodsEnum.INVITE);
+        Assert.DoesNotContain("a=ssrc", ok.Body);
+        Assert.DoesNotContain("100rel", ok.Header.Supported ?? "");
+        Assert.Contains("m=video", ok.Body);
+        Assert.Contains("a=recvonly", ok.Body);
+    }
 }

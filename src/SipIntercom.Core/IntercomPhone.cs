@@ -324,6 +324,7 @@ public sealed class IntercomPhone : IDisposable
 
             _localHangup = false;
             PrepareOffer(invite, reInvite: false);
+            DisableReliableProvisionalResponses(invite);
 
             var agent = new SIPUserAgent(_transport, null, isTransportExclusive: false);
             agent.ServerCallCancelled += (uas, cancel) => EndCall(agent, "Die Sprechstelle hat aufgelegt.");
@@ -340,6 +341,25 @@ public sealed class IntercomPhone : IDisposable
 
         _logger.LogInformation("Incoming call from {Name} ({Number}), Call-ID {CallId}.", caller.Name, caller.Number, invite.Header.CallId);
         IncomingCall?.Invoke(caller);
+    }
+
+    /// <summary>
+    /// Answers with a plain 180 Ringing instead of a reliable one (100rel + PRACK), like Linphone does.
+    /// SIPSorcery uses 100rel whenever the INVITE supports it, which FreePBX always announces.
+    /// </summary>
+    private void DisableReliableProvisionalResponses(SIPRequest invite)
+    {
+        if (invite.Header.RequiredExtensions.Contains(SIPExtensions.Prack))
+        {
+            return; // The caller insists on it.
+        }
+
+        if (invite.Header.SupportedExtensions.Remove(SIPExtensions.Prack) && invite.Header.Supported != null)
+        {
+            invite.Header.Supported = string.Join(", ", invite.Header.Supported
+                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Where(e => !e.Equals("100rel", StringComparison.OrdinalIgnoreCase)));
+        }
     }
 
     /// <summary>Logs the SDP offer and fixes what would make SIPSorcery drop the video.</summary>
@@ -460,7 +480,7 @@ public sealed class IntercomPhone : IDisposable
             endPoints.VideoSink = video.Sink;
         }
 
-        var session = new VoIPMediaSession(new VoIPMediaSessionConfig { MediaEndPoint = endPoints })
+        var session = new IntercomMediaSession(new VoIPMediaSessionConfig { MediaEndPoint = endPoints })
         {
             // FreePBX may send media from a different address than announced (e.g. with direct media / NAT).
             AcceptRtpFromAny = true,
