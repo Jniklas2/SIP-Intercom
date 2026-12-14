@@ -110,6 +110,7 @@ public sealed class IntercomPhone : IDisposable
     private CallerInfo? _caller;
     private volatile bool _localHangup;
     private bool _disposed;
+    private readonly CancellationTokenSource _stopping = new();
 
     public IntercomPhone(IntercomConfig config, ICallMediaFactory mediaFactory, ILogger? logger = null)
     {
@@ -183,6 +184,63 @@ public sealed class IntercomPhone : IDisposable
         if (register)
         {
             StartRegistration();
+        }
+
+        if (sip.Transport == SipTransportKind.Udp && sip.KeepAliveSeconds > 0)
+        {
+            _ = KeepAliveAsync(channel.ListeningSIPEndPoint, sip.KeepAliveSeconds, _stopping.Token);
+        }
+    }
+
+    /// <summary>
+    /// Sends a CRLF keep-alive (RFC 5626) from the SIP port to the PBX at a fixed interval. Stateful firewalls and
+    /// NAT forget an idle UDP "connection" after a few minutes; until the next REGISTER the PBX's INVITEs are
+    /// then dropped and calls no longer ring. The PBX ignores the empty datagram.
+    /// </summary>
+    private async Task KeepAliveAsync(SIPEndPoint localEndPoint, int intervalSeconds, CancellationToken ct)
+    {
+        var sip = _config.Sip;
+        var payload = "\r\n\r\n"u8.ToArray();
+        System.Net.Sockets.SocketError? lastResult = null;
+        _logger.LogInformation("SIP keep-alive to {Server}:{Port} every {Seconds} s.", sip.Server, sip.Port, intervalSeconds);
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(intervalSeconds), ct).ConfigureAwait(false);
+                try
+                {
+                    var addresses = await Dns.GetHostAddressesAsync(sip.Server, ct).ConfigureAwait(false);
+                    var address = addresses.FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                        ?? addresses.FirstOrDefault();
+                    if (address == null || _transport == null)
+                    {
+                        continue;
+                    }
+
+                    var destination = new SIPEndPoint(SIPProtocolsEnum.udp, new IPEndPoint(address, sip.Port));
+                    var result = await _transport.SendRawAsync(localEndPoint, destination, payload).ConfigureAwait(false);
+                    if (result != lastResult)
+                    {
+                        _logger.Log(result == System.Net.Sockets.SocketError.Success ? LogLevel.Debug : LogLevel.Warning,
+                            "SIP keep-alive to {Destination}: {Result}.", destination, result);
+                        lastResult = result;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "SIP keep-alive failed.");
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
         }
     }
 
@@ -1014,6 +1072,7 @@ public sealed class IntercomPhone : IDisposable
         }
 
         _disposed = true;
+        _stopping.Cancel();
 
         try
         {

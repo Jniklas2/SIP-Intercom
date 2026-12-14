@@ -540,4 +540,21 @@ public class IntercomPhoneLoopbackTests
         Assert.Contains("m=video", ok.Body);
         Assert.Contains("a=recvonly", ok.Body);
     }
+
+    [Fact]
+    public async Task Sends_udp_keep_alives_to_the_pbx()
+    {
+        using var pbx = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var config = Config();
+        config.Sip.Port = ((IPEndPoint)pbx.Client.LocalEndPoint!).Port;
+        config.Sip.KeepAliveSeconds = 1;
+
+        using var phone = new IntercomPhone(config, new SilenceMediaFactory());
+        phone.Start(register: false);
+
+        var received = pbx.ReceiveAsync();
+        var datagram = await WithTimeout(received);
+        Assert.Equal("\r\n\r\n", System.Text.Encoding.ASCII.GetString(datagram.Buffer));
+        Assert.Equal(phone.LocalSipPort, datagram.RemoteEndPoint.Port);
+    }
 }

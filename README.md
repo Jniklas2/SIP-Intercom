@@ -41,7 +41,8 @@ Es wird nichts weiter benötigt: .NET und FFmpeg (für das Video) sind im ZIP en
     "AuthUsername": "",            // nur nötig, wenn abweichend von der Extension
     "Password": "geheim",          // Secret der Extension
     "LocalPort": 5060,             // lokaler SIP-Port, 0 = beliebig
-    "RegisterExpirySeconds": 300
+    "RegisterExpirySeconds": 300,
+    "KeepAliveSeconds": 25         // UDP-Keep-Alive an die FreePBX, 0 = aus
   },
   "DoorStations": [],              // optional: [ { "SipUser": "621", "Name": "Haustür" } ]
   "Door": {
@@ -109,6 +110,9 @@ Logdateien: `%LOCALAPPDATA%\SipIntercom\logs\sipintercom-<datum>.log`
 - **Punkt bleibt rot:** Server, Port, Extension und Passwort prüfen. Ist der lokale Port belegt (z. B. durch
   ein anderes Softphone), `LocalPort` auf `0` oder einen anderen Port setzen.
 - **Klingelt nicht:** Windows-Firewall für `SipIntercom.exe` erlauben.
+- **Klingelt nach einigen Minuten Leerlauf nicht mehr:** Eine Firewall/NAT vergisst die UDP-Verbindung zur FreePBX.
+  Dagegen sendet das Programm alle `KeepAliveSeconds` (Standard 25 s) ein Keep-Alive. Hilft das nicht, den Wert
+  verkleinern (z. B. 15) oder `RegisterExpirySeconds` auf 60–120 senken.
 - **Ton geht, aber kein Video (im Log „no video RTP packets received“):** Meist blockiert die Windows-Firewall
   eingehendes UDP. Ton kommt trotzdem an, weil das Programm selbst Ton sendet. In
   *Windows-Sicherheit → Firewall → Zugriff von App durch die Firewall zulassen* `SipIntercom.exe` für das

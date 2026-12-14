@@ -66,6 +66,7 @@ public sealed class IntercomConfig
         if (Sip.Port is < 1 or > 65535) errors.Add("Sip.Port muss zwischen 1 und 65535 liegen.");
         if (Sip.LocalPort is < 0 or > 65535) errors.Add("Sip.LocalPort muss zwischen 0 und 65535 liegen.");
         if (Sip.RegisterExpirySeconds < 60) errors.Add("Sip.RegisterExpirySeconds muss mindestens 60 sein.");
+        if (Sip.KeepAliveSeconds is < 0 or > 3600) errors.Add("Sip.KeepAliveSeconds muss zwischen 0 und 3600 liegen.");
 
         if (string.IsNullOrWhiteSpace(Door.DtmfCode))
         {
@@ -119,6 +120,12 @@ public sealed class SipSettings
     public int LocalPort { get; set; } = 5060;
 
     public int RegisterExpirySeconds { get; set; } = 300;
+
+    /// <summary>
+    /// Interval of the UDP keep-alive (CRLF) to the PBX in seconds, 0 = off. Keeps firewall/NAT entries open,
+    /// otherwise calls stop coming in after a few idle minutes until the next registration.
+    /// </summary>
+    public int KeepAliveSeconds { get; set; } = 25;
 
     public string EffectiveAuthUsername =>
         string.IsNullOrWhiteSpace(AuthUsername) ? Username : AuthUsername!;
