@@ -32,15 +32,20 @@ public sealed class IntercomConfig
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
-    public static IntercomConfig Parse(string json)
+    public static IntercomConfig Parse(string json, bool validate = true)
     {
         var config = JsonSerializer.Deserialize<IntercomConfig>(json, JsonOptions)
             ?? throw new ConfigException("Die Konfiguration ist leer.");
-        config.Validate();
+        config.DoorStations ??= new();
+        if (validate)
+        {
+            config.Validate();
+        }
         return config;
     }
 
-    public static IntercomConfig Load(string path)
+    /// <summary>Reads the file; with <paramref name="validate"/> false only JSON errors are reported.</summary>
+    public static IntercomConfig Load(string path, bool validate = true)
     {
         if (!File.Exists(path))
         {
@@ -49,7 +54,7 @@ public sealed class IntercomConfig
 
         try
         {
-            return Parse(File.ReadAllText(path));
+            return Parse(File.ReadAllText(path), validate);
         }
         catch (JsonException ex)
         {

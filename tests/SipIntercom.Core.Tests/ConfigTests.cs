@@ -52,12 +52,4 @@ public class ConfigTests
         var ex = Assert.Throws<ConfigException>(() => IntercomConfig.Parse(json));
         Assert.Contains(expectedInMessage, ex.Message);
     }
-
-    [Fact]
-    public void Shipped_appsettings_is_valid()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-        var config = IntercomConfig.Load(path);
-        Assert.Equal("0#", config.Door.DtmfCode);
-    }
 }

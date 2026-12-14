@@ -33,16 +33,49 @@ public partial class MainWindow : Window
         _phone.VideoFrameReceived += OnVideoFrame;
         _phone.VideoStatusChanged += status => Dispatcher.BeginInvoke(() => ShowVideoStatus(status));
 
-        if (config.Ui.StartMinimized)
+        Closing += (_, e) =>
         {
-            WindowState = WindowState.Minimized;
-        }
-
-        Closing += (_, _) =>
-        {
+            // The X button only hides the window; the program keeps running in the tray.
+            // A ringing or active call is ended, as before.
             _ringtone.Stop();
-            _phone.Hangup();
+            if (_phone.State != CallState.Idle)
+            {
+                _phone.Hangup();
+            }
+
+            if (!_allowClose)
+            {
+                e.Cancel = true;
+                Hide();
+                HiddenToTray?.Invoke();
+            }
         };
+    }
+
+    private bool _allowClose;
+
+    /// <summary>Raised when the X button hid the window instead of closing it.</summary>
+    public event Action? HiddenToTray;
+
+    /// <summary>Really closes the window (exit or new settings).</summary>
+    public void CloseForGood()
+    {
+        _allowClose = true;
+        Close();
+    }
+
+    /// <summary>Shows the window from the tray.</summary>
+    public void ShowFromTray()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Activate();
     }
 
     private void ShowRegistration(RegistrationState state, string? detail)

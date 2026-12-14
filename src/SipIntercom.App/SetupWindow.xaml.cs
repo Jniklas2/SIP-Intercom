@@ -1,0 +1,119 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using SipIntercom.Core;
+
+namespace SipIntercom.App;
+
+/// <summary>
+/// Small setup dialog for the settings most people need: SIP account, door station names and door code.
+/// Everything else stays as it is in the file and can still be edited there.
+/// </summary>
+public partial class SetupWindow : Window
+{
+    private readonly IntercomConfig _config;
+    private readonly ObservableCollection<DoorStationSettings> _stations;
+
+    /// <summary>The saved configuration after <see cref="Window.ShowDialog"/> returned true.</summary>
+    public IntercomConfig Result => _config;
+
+    /// <param name="config">Copy of the configuration to edit; it is changed in place.</param>
+    public SetupWindow(IntercomConfig config, string configPath, bool firstRun)
+    {
+        InitializeComponent();
+        _config = config;
+
+        if (!firstRun)
+        {
+            Title = "SIP-Intercom – Einstellungen";
+            IntroText.Text = "Nach dem Speichern meldet sich das Programm mit den neuen Einstellungen neu an.";
+        }
+        PathText.Text = "Gespeichert in " + configPath;
+        PathText.ToolTip = configPath;
+
+        ServerBox.Text = config.Sip.Server;
+        PortBox.Text = config.Sip.Port.ToString();
+        TransportBox.SelectedIndex = config.Sip.Transport == SipTransportKind.Tcp ? 1 : 0;
+        UserBox.Text = config.Sip.Username;
+        PasswordBox.Password = config.Sip.Password;
+        AuthUserBox.Text = config.Sip.AuthUsername ?? "";
+        LocalPortBox.Text = config.Sip.LocalPort.ToString();
+
+        _stations = new ObservableCollection<DoorStationSettings>(
+            config.DoorStations.Select(s => new DoorStationSettings { SipUser = s.SipUser, Name = s.Name }));
+        StationsGrid.ItemsSource = _stations;
+
+        DtmfCodeBox.Text = config.Door.DtmfCode;
+        DtmfModeBox.SelectedIndex = config.Door.DtmfMode == DtmfMode.Info ? 1 : 0;
+        StartMinimizedBox.IsChecked = config.Ui.StartMinimized;
+
+        Loaded += (_, _) => (string.IsNullOrWhiteSpace(ServerBox.Text) ? ServerBox : (Control)UserBox).Focus();
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        StationsGrid.CommitEdit(DataGridEditingUnit.Row, true);
+
+        var errors = new List<string>();
+        int port = ParsePort(PortBox.Text, "Port", 1, errors);
+        int localPort = ParsePort(LocalPortBox.Text, "Lokaler Port", 0, errors);
+
+        _config.Sip.Server = ServerBox.Text.Trim();
+        _config.Sip.Port = port;
+        _config.Sip.Transport = TransportBox.SelectedIndex == 1 ? SipTransportKind.Tcp : SipTransportKind.Udp;
+        _config.Sip.Username = UserBox.Text.Trim();
+        _config.Sip.Password = PasswordBox.Password;
+        _config.Sip.AuthUsername = string.IsNullOrWhiteSpace(AuthUserBox.Text) ? "" : AuthUserBox.Text.Trim();
+        _config.Sip.LocalPort = localPort;
+        _config.DoorStations = _stations
+            .Where(s => !string.IsNullOrWhiteSpace(s.SipUser) || !string.IsNullOrWhiteSpace(s.Name))
+            .Select(s => new DoorStationSettings { SipUser = s.SipUser?.Trim() ?? "", Name = s.Name?.Trim() ?? "" })
+            .ToList();
+        _config.Door.DtmfCode = DtmfCodeBox.Text.Trim();
+        _config.Door.DtmfMode = DtmfModeBox.SelectedIndex == 1 ? DtmfMode.Info : DtmfMode.Rfc2833;
+        _config.Ui.StartMinimized = StartMinimizedBox.IsChecked == true;
+
+        if (string.IsNullOrEmpty(_config.Sip.Password))
+        {
+            errors.Add("Passwort fehlt.");
+        }
+
+        if (errors.Count == 0)
+        {
+            try
+            {
+                _config.Validate();
+            }
+            catch (ConfigException ex)
+            {
+                errors.AddRange(ex.Message.Split(Environment.NewLine).Skip(1));
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            ErrorText.Text = string.Join(Environment.NewLine, errors.Select(ToGerman));
+            ErrorText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        DialogResult = true;
+    }
+
+    private static int ParsePort(string text, string name, int min, List<string> errors)
+    {
+        if (int.TryParse(text.Trim(), out int value) && value >= min && value <= 65535)
+        {
+            return value;
+        }
+        errors.Add($"{name} muss eine Zahl zwischen {min} und 65535 sein.");
+        return 0;
+    }
+
+    /// <summary>Uses the field names of this dialog instead of the JSON names.</summary>
+    private static string ToGerman(string error) => error
+        .Replace("Sip.Server fehlt.", "SIP-Server fehlt.")
+        .Replace("Sip.Username fehlt.", "Benutzer fehlt.")
+        .Replace("Door.DtmfCode", "Türcode")
+        .Replace("Jeder Eintrag in DoorStations braucht SipUser und Name.", "Jede Sprechstelle braucht SIP-Benutzer und Name.");
+}

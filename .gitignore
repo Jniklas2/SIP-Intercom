@@ -6,3 +6,4 @@ publish/
 TestResults/
 ffmpeg/
 *.zip
+ffmpeg-win64/

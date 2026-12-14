@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -11,11 +11,23 @@
     <RootNamespace>SipIntercom.App</RootNamespace>
     <Product>SIP-Intercom</Product>
     <Version>0.0.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- Einzelne exe für das Release (dotnet publish -r win-x64). -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="SIPSorceryMedia.Windows" Version="10.0.22" />
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
+    <PackageReference Include="NAudio.WinMM" Version="3.0.0" />
     <PackageReference Include="SIPSorceryMedia.FFmpeg" Version="10.0.22" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
@@ -26,7 +38,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Resource Include="app.ico" />
   </ItemGroup>
+
+  <!--
+    FFmpeg in die exe einbetten: dotnet publish ... -p:FFmpegDir=<Ordner mit avcodec-62.dll usw.>
+    (siehe build/build-ffmpeg.sh). Beim Start werden die DLLs nach %LOCALAPPDATA%\SipIntercom\ffmpeg entpackt.
+  -->
+  <ItemGroup Condition="'$(FFmpegDir)' != ''">
+    <EmbeddedResource Include="$(FFmpegDir)/*" LogicalName="ffmpeg/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+  <Target Name="CheckFFmpegDir" BeforeTargets="BeforeBuild" Condition="'$(FFmpegDir)' != '' And !Exists('$(FFmpegDir)/avcodec-62.dll')">
+    <Error Text="FFmpegDir '$(FFmpegDir)' enthält keine avcodec-62.dll." />
+  </Target>
 
 </Project>

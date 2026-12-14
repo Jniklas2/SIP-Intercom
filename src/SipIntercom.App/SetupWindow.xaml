@@ -1,0 +1,124 @@
+<Window x:Class="SipIntercom.App.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SIP-Intercom einrichten"
+        Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Icon="app.ico"
+        FontFamily="Segoe UI" FontSize="13">
+
+    <Window.Resources>
+        <Style TargetType="TextBlock" x:Key="Label">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+        <Style TargetType="TextBlock" x:Key="Hint">
+            <Setter Property="Foreground" Value="#666666" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="4,3" />
+            <Setter Property="Margin" Value="0,4" />
+        </Style>
+        <Style TargetType="PasswordBox">
+            <Setter Property="Padding" Value="4,3" />
+            <Setter Property="Margin" Value="0,4" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Margin" Value="0,4" />
+        </Style>
+        <Style TargetType="GroupBox">
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="20">
+        <TextBlock x:Name="IntroText" TextWrapping="Wrap" Margin="0,0,0,14"
+                   Text="Willkommen! Bitte die Zugangsdaten der Nebenstelle eintragen, unter der sich das Programm an der FreePBX anmeldet." />
+
+        <GroupBox Header="SIP-Anmeldung">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                </Grid.RowDefinitions>
+
+                <TextBlock Text="SIP-Server" Style="{StaticResource Label}" />
+                <TextBox x:Name="ServerBox" Grid.Column="1" ToolTip="IP-Adresse oder Hostname der FreePBX" />
+                <TextBlock Text="Port" Grid.Column="2" Style="{StaticResource Label}" Margin="12,0,8,0" />
+                <TextBox x:Name="PortBox" Grid.Column="3" />
+
+                <TextBlock Text="Benutzer" Grid.Row="1" Style="{StaticResource Label}" />
+                <TextBox x:Name="UserBox" Grid.Row="1" Grid.Column="1" ToolTip="Extension dieses Programms, z. B. 620" />
+                <TextBlock Text="Transport" Grid.Row="1" Grid.Column="2" Style="{StaticResource Label}" Margin="12,0,8,0" />
+                <ComboBox x:Name="TransportBox" Grid.Row="1" Grid.Column="3">
+                    <ComboBoxItem Content="UDP" />
+                    <ComboBoxItem Content="TCP" />
+                </ComboBox>
+
+                <TextBlock Text="Passwort" Grid.Row="2" Style="{StaticResource Label}" />
+                <PasswordBox x:Name="PasswordBox" Grid.Row="2" Grid.Column="1" ToolTip="Secret der Extension" />
+                <TextBlock Text="Lokaler Port" Grid.Row="2" Grid.Column="2" Style="{StaticResource Label}" Margin="12,0,8,0" />
+                <TextBox x:Name="LocalPortBox" Grid.Row="2" Grid.Column="3" ToolTip="0 = beliebiger freier Port" />
+
+                <TextBlock Text="Auth-Benutzer" Grid.Row="3" Style="{StaticResource Label}" />
+                <TextBox x:Name="AuthUserBox" Grid.Row="3" Grid.Column="1" ToolTip="Nur nötig, wenn er von der Extension abweicht" />
+                <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource Hint}"
+                           Text="Auth-Benutzer nur ausfüllen, wenn er vom Benutzer abweicht. Lokaler Port 0 = beliebiger freier Port." />
+            </Grid>
+        </GroupBox>
+
+        <GroupBox Header="Sprechstellen (optional)">
+            <StackPanel>
+                <DataGrid x:Name="StationsGrid" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True"
+                          HeadersVisibility="Column" Height="120" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#DDDDDD" Background="White">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="SIP-Benutzer" Binding="{Binding SipUser, UpdateSourceTrigger=PropertyChanged}" Width="140" />
+                        <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="Leer lassen, dann wird der Name aus der FreePBX angezeigt. Eine Zeile löschen: markieren und Entf drücken." />
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox Header="Tür">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="120" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Türcode (DTMF)" Style="{StaticResource Label}" />
+                <TextBox x:Name="DtmfCodeBox" Grid.Column="1" ToolTip="Erlaubt sind 0-9, *, #, A-D" />
+                <TextBlock Text="Verfahren" Grid.Column="2" Style="{StaticResource Label}" Margin="16,0,8,0" />
+                <ComboBox x:Name="DtmfModeBox" Grid.Column="3">
+                    <ComboBoxItem Content="RFC 2833 / 4733 (RTP)" />
+                    <ComboBoxItem Content="SIP INFO" />
+                </ComboBox>
+            </Grid>
+        </GroupBox>
+
+        <CheckBox x:Name="StartMinimizedBox" Content="Beim Start nur im Infobereich (Tray) starten, Fenster erst beim Klingeln" Margin="2,0,0,8" />
+
+        <TextBlock x:Name="ErrorText" Foreground="#C62828" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,8" />
+
+        <DockPanel Margin="0,8,0,0">
+            <TextBlock x:Name="PathText" Style="{StaticResource Hint}" VerticalAlignment="Center" MaxWidth="300" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Speichern" IsDefault="True" MinWidth="100" Padding="12,5" Margin="0,0,8,0" Click="Save_Click" />
+                <Button Content="Abbrechen" IsCancel="True" MinWidth="100" Padding="12,5" />
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>

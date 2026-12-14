@@ -3,7 +3,6 @@ using NAudio.Wave;
 using SipIntercom.Core;
 using SIPSorceryMedia.Abstractions;
 using SIPSorceryMedia.FFmpeg;
-using SIPSorceryMedia.Windows;
 
 namespace SipIntercom.App;
 
@@ -30,14 +29,17 @@ public sealed class WindowsMediaFactory : ICallMediaFactory
         int output = FindDevice(_audio.OutputDevice, WaveOut.DeviceCount, i => WaveOut.GetCapabilities(i).ProductName, "Lautsprecher");
         int input = FindDevice(_audio.InputDevice, WaveIn.DeviceCount, i => WaveIn.GetCapabilities(i).ProductName, "Mikrofon");
 
-        var audio = new WindowsAudioEndPoint(audioEncoder, output, input);
+        var audio = new WaveAudioEndPoint(audioEncoder, output, input, _logger);
 
         IVideoSink? videoSink = null;
         if (_videoAvailable)
         {
             try
             {
-                videoSink = new FFmpegVideoEndPoint();
+                var endPoint = new FFmpegVideoEndPoint();
+                // The bundled FFmpeg only contains decoders for H.264, H.265, VP8 and VP9.
+                endPoint.RestrictFormats(f => f.Codec != VideoCodecsEnum.AV1);
+                videoSink = endPoint;
             }
             catch (Exception ex)
             {

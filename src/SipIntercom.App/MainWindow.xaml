@@ -5,6 +5,7 @@
         Width="760" Height="600" MinWidth="520" MinHeight="420"
         WindowStartupLocation="CenterScreen"
         Background="#1E1E1E"
+        Icon="app.ico"
         FontFamily="Segoe UI">
 
     <Window.Resources>

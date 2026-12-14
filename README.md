@@ -14,22 +14,45 @@ Sprechstelle einträgst. Gibt es keinen Namen, wird die Rufnummer angezeigt.
 
 ## Installation
 
-1. Unter [Releases](../../releases) die neueste `SipIntercom-<version>-win-x64.zip` herunterladen und entpacken,
-   z. B. nach `C:\Programme\SipIntercom` oder `C:\Tools\SipIntercom`.
-2. `appsettings.json` im selben Ordner mit einem Texteditor öffnen und ausfüllen (siehe unten).
-3. `SipIntercom.exe` starten. Wenn die Anmeldung klappt, wird der Punkt im Fenster grün.
+1. Unter [Releases](../../releases) die neueste `SipIntercom.exe` herunterladen und in einen festen Ordner legen,
+   z. B. `C:\Tools\SipIntercom`. Es ist nur diese eine Datei: .NET und FFmpeg (für das Video) sind eingebettet.
+2. `SipIntercom.exe` starten. Beim ersten Start erscheint die **Einrichtung**: SIP-Server, Benutzer (Extension),
+   Passwort, optional Namen der Sprechstellen und der Türcode. Nach dem Speichern meldet sich das Programm an.
+   Wenn die Anmeldung klappt, wird der Punkt im Fenster und am Symbol im Infobereich grün.
    Beim ersten Start fragt Windows evtl. nach der Firewall: Zugriff im **privaten** Netzwerk erlauben.
    Sonst kommen keine Anrufe und kein Ton/Video an.
 
-Für den Autostart eine Verknüpfung zu `SipIntercom.exe` in `shell:startup` ablegen.
+Für den Autostart eine Verknüpfung zu `SipIntercom.exe` in `shell:startup` ablegen. Mit `"StartMinimized": true`
+(in der Einrichtung: „Beim Start nur im Infobereich“) startet das Programm unsichtbar im Infobereich und
+zeigt das Fenster erst, wenn es klingelt.
 
-> **Update:** Beim Entpacken einer neuen Version wird `appsettings.json` überschrieben. Vorher sichern
-> und danach zurückkopieren. Alternativ kann der Pfad zur Konfiguration als Parameter übergeben werden:
-> `SipIntercom.exe D:\Konfig\intercom.json`
+**Update:** Die neue `SipIntercom.exe` einfach über die alte kopieren (vorher über das Symbol im Infobereich beenden).
+Die Einstellungen bleiben erhalten, weil sie nicht neben der exe liegen.
 
-Es wird nichts weiter benötigt: .NET und FFmpeg (für das Video) sind im ZIP enthalten.
+### Infobereich (Tray)
+
+Das **X** schließt das Fenster nicht, sondern legt das Programm in den Infobereich neben der Uhr. Es bleibt angemeldet
+und das Fenster kommt beim Klingeln wieder nach vorne. Läuft gerade ein Gespräch oder klingelt es, wird es mit dem X
+wie bisher beendet bzw. abgelehnt.
+
+Am Symbol im Infobereich (der Punkt zeigt den Anmeldestatus):
+
+- **Linksklick:** Fenster öffnen
+- **Rechtsklick:** Öffnen, Einstellungen …, Konfigurationsordner öffnen, Logordner öffnen, **Beenden**
+
+Ein zweiter Start von `SipIntercom.exe` holt nur das Fenster des laufenden Programms nach vorne.
 
 ## Konfiguration (`appsettings.json`)
+
+Die Einstellungen liegen pro Windows-Benutzer unter `%APPDATA%\SipIntercom\appsettings.json`
+(Rechtsklick auf das Symbol im Infobereich → *Konfigurationsordner öffnen*). Die wichtigsten Werte lassen sich über
+*Einstellungen …* ändern, alle anderen direkt in der Datei (danach das Programm neu starten).
+Fehlt die Datei oder enthält sie noch die Beispielwerte, erscheint beim Start die Einrichtung.
+Eine `appsettings.json` aus einer älteren Version neben der exe wird beim ersten Start automatisch dorthin übernommen.
+
+Alternativ kann der Pfad zu einer Konfigurationsdatei als Parameter übergeben werden:
+`SipIntercom.exe D:\Konfig\intercom.json`
+
 
 ```jsonc
 {
@@ -58,7 +81,11 @@ Es wird nichts weiter benötigt: .NET und FFmpeg (für das Video) sind im ZIP en
   "Ui": {
     "RingtoneFile": "",            // eigener Klingelton (WAV), leer = eingebauter Gong
     "TopmostDuringCall": true,     // Fenster beim Klingeln/Gespräch im Vordergrund halten
-    "StartMinimized": false
+    "StartMinimized": false        // true = beim Start nur im Infobereich, Fenster erst beim Klingeln
+  },
+  "Logging": {
+    "Verbose": false,
+    "SipMessages": false
   }
 }
 ```
@@ -107,7 +134,7 @@ oder ein Gespräch läuft, bekommt sie „besetzt“.
 
 Logdateien: `%LOCALAPPDATA%\SipIntercom\logs\sipintercom-<datum>.log`
 
-- **Punkt bleibt rot:** Server, Port, Extension und Passwort prüfen. Ist der lokale Port belegt (z. B. durch
+- **Punkt bleibt rot:** Server, Port, Extension und Passwort prüfen (Infobereich → *Einstellungen …*). Ist der lokale Port belegt (z. B. durch
   ein anderes Softphone), `LocalPort` auf `0` oder einen anderen Port setzen.
 - **Klingelt nicht:** Windows-Firewall für `SipIntercom.exe` erlauben.
 - **Klingelt nach einigen Minuten Leerlauf nicht mehr:** Eine Firewall/NAT vergisst die UDP-Verbindung zur FreePBX.
@@ -125,7 +152,7 @@ Logdateien: `%LOCALAPPDATA%\SipIntercom\logs\sipintercom-<datum>.log`
 
 ### Diagnose-Log
 
-Für die Fehlersuche lässt sich in `appsettings.json` ein ausführliches Log einschalten (danach das Programm neu starten):
+Für die Fehlersuche lässt sich in `appsettings.json` (siehe oben, *Konfigurationsordner öffnen*) ein ausführliches Log einschalten (danach das Programm neu starten):
 
 ```jsonc
 "Logging": {
@@ -153,12 +180,21 @@ dotnet test SipIntercom.sln
 Projektaufbau:
 
 - `src/SipIntercom.Core` – SIP-Logik ohne Oberfläche (Registrierung, Anruf, DTMF, Namensermittlung); läuft auch unter Linux
-- `src/SipIntercom.App` – WPF-Oberfläche, Windows-Audio, FFmpeg-Videodekodierung
+- `src/SipIntercom.App` – WPF-Oberfläche, Infobereich, Einrichtung, Windows-Audio (NAudio), FFmpeg-Videodekodierung
 - `tests/SipIntercom.Core.Tests` – Unit-Tests und Ende-zu-Ende-Tests über Loopback (simulierte Sprechstelle)
 
-Die App lädt FFmpeg aus dem Unterordner `ffmpeg` neben der exe (FFmpeg 8.1, shared). Für lokale Tests unter Windows
-die DLLs aus einem [BtbN-Build](https://github.com/BtbN/FFmpeg-Builds/releases) (`win64-lgpl-shared-8.1`) dorthin
-kopieren oder FFmpeg in den `PATH` legen.
+FFmpeg (8.1, nur die Video-Decoder H.264, H.265, VP8 und VP9, LGPL) wird mit `build/build-ffmpeg.sh` unter Linux
+mit mingw-w64 gebaut (ca. 5 MB statt über 100 MB für ein vollständiges FFmpeg) und beim Release in die exe eingebettet:
+
+```bash
+sudo apt-get install -y mingw-w64 nasm
+build/build-ffmpeg.sh ffmpeg-win64
+dotnet publish src/SipIntercom.App/SipIntercom.App.csproj -c Release -r win-x64 -p:FFmpegDir=$PWD/ffmpeg-win64 -o publish
+```
+
+Beim Start entpackt die App die DLLs einmalig nach `%LOCALAPPDATA%\SipIntercom\ffmpeg\<hash>`. Liegt neben der exe
+ein Ordner `ffmpeg` mit eigenen FFmpeg-8.1-DLLs (z. B. aus einem [BtbN-Build](https://github.com/BtbN/FFmpeg-Builds/releases),
+`win64-lgpl-shared-8.1`), wird stattdessen dieser verwendet. Für lokale Builds ohne `FFmpegDir` ist das der Weg zum Testen.
 
 ### Release erstellen
 
@@ -172,10 +208,13 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Alternativ: *Actions → Release → Run workflow* und die Version eingeben. Der Workflow testet, baut eine eigenständige
-`SipIntercom.exe`, legt FFmpeg, `appsettings.json` und diese README dazu und hängt das ZIP an das GitHub-Release.
+Alternativ: *Actions → Release → Run workflow* und die Version eingeben. Der Workflow baut FFmpeg (gecacht), testet,
+baut eine eigenständige `SipIntercom.exe` mit eingebettetem FFmpeg und hängt sie an das GitHub-Release.
 
 ## Lizenzen
 
 Verwendet [SIPSorcery](https://github.com/sipsorcery-org/sipsorcery) (BSD-3-Clause) und
-[FFmpeg](https://ffmpeg.org) (LGPL, im Release unter `ffmpeg/LICENSE.txt`).
+[FFmpeg](https://ffmpeg.org) (LGPL 2.1, Lizenztext liegt nach dem Start mit den entpackten DLLs unter
+`%LOCALAPPDATA%\SipIntercom\ffmpeg`; Quellcode-Stand und Build-Optionen siehe `build/build-ffmpeg.sh`). Das Audio-Endgerät
+basiert auf `WindowsAudioEndPoint` aus [SIPSorceryMedia.Windows](https://github.com/sipsorcery-org/SIPSorceryMedia.Windows)
+(BSD-3-Clause), das Tray-Symbol nutzt [H.NotifyIcon](https://github.com/HavenDV/H.NotifyIcon) (MIT).
