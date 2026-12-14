@@ -1,0 +1,8 @@
+bin/
+obj/
+publish/
+*.user
+.vs/
+TestResults/
+ffmpeg/
+*.zip
