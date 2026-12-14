@@ -438,6 +438,7 @@ public sealed class IntercomPhone : IDisposable
         {
             bool offered = VideoSdp.OffersVideo(uas.CallRequest?.Body);
             _ = WatchVideoAsync(session, video, offered, video.Watch.Token);
+            _ = KeepVideoPortOpenAsync(session, video.Watch.Token);
         }
 
         return true;
@@ -601,8 +602,9 @@ public sealed class IntercomPhone : IDisposable
                     var status = packets == 0 ? VideoStatus.NoData : VideoStatus.NotDecodable;
                     if (packets == 0)
                     {
-                        _logger.LogWarning("No video after {Seconds} s: no video RTP packets received on port {Port} " +
-                            "(firewall/NAT? video blocked in FreePBX?).", VideoProblemSeconds, GetLocalVideoPort(session));
+                        _logger.LogWarning("No video after {Seconds} s: no video RTP packets received on port {Port}. " +
+                            "Check the Windows Firewall (inbound UDP for SipIntercom.exe) and that the door station " +
+                            "and its extension in FreePBX send video (codec h264).", VideoProblemSeconds, GetLocalVideoPort(session));
                     }
                     else
                     {
@@ -650,6 +652,52 @@ public sealed class IntercomPhone : IDisposable
         return stream?.RemoteTrack != null &&
                stream.RemoteTrack.StreamStatus is MediaStreamStatusEnum.SendRecv or MediaStreamStatusEnum.SendOnly &&
                stream.LocalTrack?.Capabilities?.Any(f => f.IsVideoMediaCodec) == true;
+    }
+
+    /// <summary>
+    /// We only receive video and never send any, so no packet ever leaves our video RTP port. A stateful
+    /// firewall (Windows Firewall without an inbound rule for the program, NAT) then drops the PBX's video,
+    /// while audio gets through because we send audio ourselves. A tiny datagram from the video port to the
+    /// PBX's video port every few seconds opens and keeps open that path. It is shorter than an RTP header,
+    /// so the PBX discards it.
+    /// </summary>
+    /// <summary>For tests: a keep-alive datagram was sent from the video port.</summary>
+    internal event Action<IPEndPoint, System.Net.Sockets.SocketError>? VideoKeepAliveSent;
+
+    private async Task KeepVideoPortOpenAsync(VoIPMediaSession session, CancellationToken ct)
+    {
+        var keepAlive = new byte[4];
+        bool logged = false;
+        try
+        {
+            while (!ct.IsCancellationRequested && !session.IsClosed)
+            {
+                var stream = session.VideoStream;
+                var destination = stream?.DestinationEndPoint;
+                var channel = stream?.GetRTPChannel();
+                if (destination != null && channel != null && ReceivesVideo(session) && destination.Port != 0)
+                {
+                    var result = channel.Send(RTPChannelSocketsEnum.RTP, destination, keepAlive);
+                    VideoKeepAliveSent?.Invoke(destination, result);
+                    if (!logged)
+                    {
+                        logged = true;
+                        _logger.LogInformation("Video port keep-alive from local port {LocalPort} to {Destination}: {Result}.",
+                            channel.RTPPort, destination, result);
+                    }
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Call ended.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Video port keep-alive failed.");
+        }
     }
 
     private static int GetLocalVideoPort(VoIPMediaSession session)

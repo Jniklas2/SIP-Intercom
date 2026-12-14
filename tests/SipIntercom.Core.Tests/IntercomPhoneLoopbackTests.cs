@@ -491,4 +491,28 @@ public class IntercomPhoneLoopbackTests
         Assert.True(await WithTimeout(secondCall));
         Assert.Equal(CallState.InCall, phone.State);
     }
+
+    [Fact]
+    public async Task Video_port_sends_keep_alive_so_firewalls_let_the_video_in()
+    {
+        using var phone = new IntercomPhone(Config(), new VideoMediaFactory());
+        var incoming = new TaskCompletionSource<CallerInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        phone.IncomingCall += c => incoming.TrySetResult(c);
+        phone.Start(register: false);
+
+        using var door = new DoorStation();
+        var callTask = door.CallAsync(phone.LocalSipPort, "\"Haustür\" <sip:621@127.0.0.1>", "packetization-mode=1");
+        await WithTimeout(incoming.Task);
+
+        // SIPSorcery itself drops datagrams this short before any event, so the send is checked on the phone side.
+        var keepAlive = new TaskCompletionSource<(IPEndPoint, System.Net.Sockets.SocketError)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        phone.VideoKeepAliveSent += (destination, result) => keepAlive.TrySetResult((destination, result));
+
+        Assert.True(await WithTimeout(phone.AcceptAsync()));
+        Assert.True(await WithTimeout(callTask));
+
+        var (sentTo, sendResult) = await WithTimeout(keepAlive.Task);
+        Assert.Equal(System.Net.Sockets.SocketError.Success, sendResult);
+        Assert.Equal(door.Session!.VideoStream.GetRTPChannel().RTPPort, sentTo.Port);
+    }
 }
