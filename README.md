@@ -34,7 +34,8 @@ Die Einstellungen bleiben erhalten, weil sie nicht neben der exe liegen.
 ### Infobereich (Tray)
 
 Das **X** schließt das Fenster nicht, sondern legt das Programm in den Infobereich neben der Uhr. Es bleibt angemeldet
-und das Fenster kommt beim Klingeln wieder nach vorne. Läuft gerade ein Gespräch oder klingelt es, wird es mit dem X
+und das Fenster kommt beim Klingeln wieder nach vorne. Nach dem Auflegen geht es wieder dorthin zurück, wo es
+vorher war (Infobereich bzw. minimiert). Läuft gerade ein Gespräch oder klingelt es, wird es mit dem X
 wie bisher beendet bzw. abgelehnt.
 
 Am Symbol im Infobereich (der Punkt zeigt den Anmeldestatus):

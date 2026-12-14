@@ -151,6 +151,18 @@ public partial class MainWindow : Window
         _videoBitmap = null;
         SetPanel(IdlePanel);
         Topmost = false;
+
+        // Back to how it was before the call: in the tray or minimized.
+        var restore = _restoreAfterCall;
+        _restoreAfterCall = RestoreState.None;
+        if (restore == RestoreState.Hidden)
+        {
+            Hide();
+        }
+        else if (restore == RestoreState.Minimized)
+        {
+            WindowState = WindowState.Minimized;
+        }
     }
 
     private void SetPanel(FrameworkElement panel)
@@ -160,12 +172,27 @@ public partial class MainWindow : Window
         CallPanel.Visibility = panel == CallPanel ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>How the window was before a call brought it to the front; restored after hanging up.</summary>
+    private enum RestoreState { None, Hidden, Minimized }
+
+    private RestoreState _restoreAfterCall;
+
     private void BringToFront()
     {
         if (!IsVisible)
         {
+            _restoreAfterCall = RestoreState.Hidden;
             Show();
         }
+        else if (WindowState == WindowState.Minimized)
+        {
+            _restoreAfterCall = RestoreState.Minimized;
+        }
+        else
+        {
+            _restoreAfterCall = RestoreState.None;
+        }
+
         if (WindowState == WindowState.Minimized)
         {
             WindowState = WindowState.Normal;
