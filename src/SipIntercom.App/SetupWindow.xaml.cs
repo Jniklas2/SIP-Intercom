@@ -17,6 +17,9 @@ public partial class SetupWindow : Window
     /// <summary>The saved configuration after <see cref="Window.ShowDialog"/> returned true.</summary>
     public IntercomConfig Result => _config;
 
+    /// <summary>State of "Mit Windows starten" after <see cref="Window.ShowDialog"/> returned true.</summary>
+    public bool AutostartEnabled => AutostartBox.IsChecked == true;
+
     /// <param name="config">Copy of the configuration to edit; it is changed in place.</param>
     public SetupWindow(IntercomConfig config, string configPath, bool firstRun)
     {
@@ -46,6 +49,7 @@ public partial class SetupWindow : Window
         DtmfCodeBox.Text = config.Door.DtmfCode;
         DtmfModeBox.SelectedIndex = config.Door.DtmfMode == DtmfMode.Info ? 1 : 0;
         StartMinimizedBox.IsChecked = config.Ui.StartMinimized;
+        AutostartBox.IsChecked = firstRun || Autostart.IsEnabled();
 
         Loaded += (_, _) => (string.IsNullOrWhiteSpace(ServerBox.Text) ? ServerBox : (Control)UserBox).Focus();
     }

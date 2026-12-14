@@ -24,6 +24,7 @@ public partial class App : Application
     private MainWindow? _window;
     private IntercomConfig? _config;
     private string _configPath = "";
+    private string? _configArgument;
     private bool _videoAvailable;
     private bool _trayHintShown;
     private bool _exiting;
@@ -36,7 +37,8 @@ public partial class App : Application
         base.OnStartup(e);
 
         // Optional argument: path of a configuration file, otherwise the per-user file in %APPDATA%.
-        _configPath = Path.GetFullPath(e.Args.Length > 0 ? e.Args[0] : ConfigStore.DefaultPath);
+        _configArgument = e.Args.Length > 0 ? Path.GetFullPath(e.Args[0]) : null;
+        _configPath = _configArgument ?? ConfigStore.DefaultPath;
 
         _instance = SingleInstance.TryStart(_configPath, () => Dispatcher.BeginInvoke(ShowMainWindow));
         if (_instance == null)
@@ -148,7 +150,27 @@ public partial class App : Application
             return null;
         }
 
-        return SaveConfig(setup.Result) ? setup.Result : null;
+        if (!SaveConfig(setup.Result))
+        {
+            return null;
+        }
+        ApplyAutostart(setup.AutostartEnabled);
+        return setup.Result;
+    }
+
+    private void ApplyAutostart(bool enabled)
+    {
+        try
+        {
+            Autostart.Set(enabled, _configArgument);
+            _logger.LogInformation("Start with Windows {State}.", enabled ? "on" : "off");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Changing the start with Windows failed.");
+            MessageBox.Show($"„Mit Windows starten“ konnte nicht geändert werden:{Environment.NewLine}{ex.Message}",
+                Caption, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private bool SaveConfig(IntercomConfig config)
@@ -262,6 +284,7 @@ public partial class App : Application
         {
             return;
         }
+        ApplyAutostart(setup.AutostartEnabled);
 
         bool wasVisible = _window?.IsVisible ?? true;
         _logger.LogInformation("Restarting the SIP stack with the new settings.");

@@ -22,9 +22,11 @@ Sprechstelle einträgst. Gibt es keinen Namen, wird die Rufnummer angezeigt.
    Beim ersten Start fragt Windows evtl. nach der Firewall: Zugriff im **privaten** Netzwerk erlauben.
    Sonst kommen keine Anrufe und kein Ton/Video an.
 
-Für den Autostart eine Verknüpfung zu `SipIntercom.exe` in `shell:startup` ablegen. Mit `"StartMinimized": true`
-(in der Einrichtung: „Beim Start nur im Infobereich“) startet das Programm unsichtbar im Infobereich und
-zeigt das Fenster erst, wenn es klingelt.
+**Autostart:** In der Einrichtung ist „Mit Windows starten“ vorausgewählt (Eintrag unter
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, abschaltbar über *Einstellungen …*). Mit
+„Beim Start nur im Infobereich“ startet das Programm unsichtbar im Infobereich und zeigt das Fenster erst,
+wenn es klingelt. Wird die exe verschoben, einmal *Einstellungen …* öffnen und speichern, damit der Autostart
+auf den neuen Ort zeigt.
 
 **Update:** Die neue `SipIntercom.exe` einfach über die alte kopieren (vorher über das Symbol im Infobereich beenden).
 Die Einstellungen bleiben erhalten, weil sie nicht neben der exe liegen.
