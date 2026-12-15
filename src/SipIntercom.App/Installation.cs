@@ -84,6 +84,7 @@ public static class Installation
                 logger.LogInformation("Version {Installed} is already installed in {Path}, starting it.", installed, InstallDirectory);
             }
 
+            EnsureShortcuts(arguments, logger);
             Start(InstalledExe, forward);
             return true;
         }
@@ -91,6 +92,30 @@ public static class Installation
         {
             logger.LogError(ex, "Installing to {Path} failed, running from {Self}.", InstallDirectory, self);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Shortcuts to the installed exe on the desktop and in the start menu, created when the program is started
+    /// from somewhere else (first installation or a manual update). Automatic updates do not recreate one the
+    /// user deleted.
+    /// </summary>
+    private static void EnsureShortcuts(IReadOnlyList<string> arguments, ILogger logger)
+    {
+        var config = arguments.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+        foreach (var lnk in new[] { Shortcut.DesktopPath, Shortcut.StartMenuPath })
+        {
+            try
+            {
+                if (Shortcut.PointsTo(lnk, InstalledExe)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(lnk)!);
+                Shortcut.Create(lnk, InstalledExe, config == null ? null : $"\"{config}\"", "SIP-Intercom");
+                logger.LogInformation("Shortcut created: {Path}.", lnk);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Creating the shortcut {Path} failed.", lnk);
+            }
         }
     }
 

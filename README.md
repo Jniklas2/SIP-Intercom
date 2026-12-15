@@ -17,8 +17,8 @@ Sprechstelle einträgst. Gibt es keinen Namen, wird die Rufnummer angezeigt.
 1. Unter [Releases](../../releases) die neueste `SipIntercom.exe` herunterladen. Es ist nur diese eine Datei:
    .NET und FFmpeg (für das Video) sind eingebettet.
 2. `SipIntercom.exe` starten, egal von wo (z. B. aus *Downloads* oder einer Netzwerkfreigabe). Das Programm kopiert sich
-   beim ersten Start nach `%LOCALAPPDATA%\Programs\SipIntercom` und läuft ab dann von dort; die heruntergeladene Datei
-   kann danach gelöscht werden. Wer das nicht möchte, startet mit `SipIntercom.exe --portable`. Beim ersten Start erscheint die **Einrichtung**: SIP-Server, Benutzer (Extension),
+   beim ersten Start nach `%LOCALAPPDATA%\Programs\SipIntercom`, legt auf dem Desktop und im Startmenü die Verknüpfung *SIP-Intercom*
+   an und läuft ab dann von dort; die heruntergeladene Datei kann danach gelöscht werden. Wer das nicht möchte, startet mit `SipIntercom.exe --portable`. Beim ersten Start erscheint die **Einrichtung**: SIP-Server, Benutzer (Extension),
    Passwort, optional Namen der Sprechstellen und der Türcode. Nach dem Speichern meldet sich das Programm an.
    Wenn die Anmeldung klappt, wird der Punkt im Fenster und am Symbol im Infobereich grün.
    Beim ersten Start fragt Windows evtl. nach der Firewall: Zugriff im **privaten** Netzwerk erlauben.
