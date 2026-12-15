@@ -27,7 +27,8 @@ public sealed class TrayIcon : IDisposable
     public event Action? SettingsRequested;
     public event Action? ExitRequested;
 
-    public TrayIcon(string configPath, string logDirectory)
+    /// <param name="settingsAllowed">False if the administrator hid the settings dialog.</param>
+    public TrayIcon(string configPath, string logDirectory, bool settingsAllowed = true)
     {
         using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/app.ico")).Stream)
         {
@@ -36,7 +37,10 @@ public sealed class TrayIcon : IDisposable
 
         var menu = new ContextMenu();
         menu.Items.Add(MenuItem("Öffnen", () => OpenRequested?.Invoke(), bold: true));
-        menu.Items.Add(MenuItem("Einstellungen …", () => SettingsRequested?.Invoke()));
+        if (settingsAllowed)
+        {
+            menu.Items.Add(MenuItem("Einstellungen …", () => SettingsRequested?.Invoke()));
+        }
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Konfigurationsordner öffnen", () => OpenFolder(Path.GetDirectoryName(Path.GetFullPath(configPath))!)));
         menu.Items.Add(MenuItem("Logordner öffnen", () => OpenFolder(logDirectory)));

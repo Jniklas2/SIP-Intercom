@@ -41,7 +41,7 @@ wie bisher beendet bzw. abgelehnt.
 Am Symbol im Infobereich (der Punkt zeigt den Anmeldestatus):
 
 - **Linksklick:** Fenster öffnen
-- **Rechtsklick:** Öffnen, Einstellungen …, Konfigurationsordner öffnen, Logordner öffnen, **Beenden**
+- **Rechtsklick:** Öffnen, Einstellungen … (falls nicht vom Administrator ausgeblendet), Konfigurationsordner öffnen, Logordner öffnen, **Beenden**
 
 Ein zweiter Start von `SipIntercom.exe` holt nur das Fenster des laufenden Programms nach vorne.
 
@@ -95,6 +95,61 @@ Alternativ kann der Pfad zu einer Konfigurationsdatei als Parameter übergeben w
 
 `DoorStations` brauchst du normalerweise nicht. Damit überschreibst du nur den Namen, den die FreePBX schickt,
 für eine bestimmte Nummer.
+
+## Vorgaben des Administrators
+
+Ein Administrator kann Einstellungen für alle Benutzer eines PCs **festlegen** (`Enforced`, nicht änderbar)
+oder **vorbelegen** (`Defaults`, nur Startwert für die Einrichtung, danach änderbar). Festgelegte Felder sind in
+der Einrichtung bzw. unter *Einstellungen …* ausgegraut. Sind alle nötigen Werte (Server, Benutzer, Passwort)
+festgelegt, startet das Programm ohne Einrichtung. Festgelegte Werte werden nicht in die `appsettings.json` des
+Benutzers geschrieben. Wird eine Vorgabe aufgehoben, gilt wieder der eigene Wert des Benutzers.
+
+Es gibt drei Quellen. Spätere gewinnen bei gleichen Feldern:
+
+1. Datei `%ProgramData%\SipIntercom\policy.json`
+2. Registry `HKCU\Software\Policies\SipIntercom` (Benutzer-GPO)
+3. Registry `HKLM\Software\Policies\SipIntercom` (Computer-GPO)
+
+**policy.json** hat in `Enforced` und `Defaults` denselben Aufbau wie `appsettings.json`. Es gelten nur die Felder,
+die drinstehen. Zusätzlich gibt es `Autostart` (Mit Windows starten) und `AllowSettings`
+(`false` blendet *Einstellungen …* im Infobereich aus):
+
+```jsonc
+{
+  "Enforced": {
+    "Sip": { "Server": "pbx.firma.local", "Port": 5060, "Transport": "udp" },
+    "DoorStations": [ { "SipUser": "621", "Name": "Haustür" } ],
+    "Door": { "DtmfCode": "0#", "DtmfMode": "rfc2833" },
+    "Autostart": true
+  },
+  "Defaults": {
+    "Ui": { "StartMinimized": true }
+  },
+  "AllowSettings": true
+}
+```
+
+**Registry (z. B. per GPO-Registrierungseinstellung):** unter dem Schlüssel `Enforced` bzw. `Defaults` ein
+Unterschlüssel je Abschnitt (`Sip`, `Door`, `Audio`, `Ui`, `Logging`), die Werte heißen wie in der JSON-Datei:
+
+| Wert | Typ | Beispiel |
+|------|-----|----------|
+| Text (`Server`, `Username`, `DtmfCode`, `Transport`, `DtmfMode` …) | REG_SZ | `HKLM\…\SipIntercom\Enforced\Sip` → `Server` = `pbx.firma.local` |
+| Zahl (`Port`, `LocalPort` …) | REG_DWORD | `…\Enforced\Sip` → `Port` = `5060` |
+| Ja/Nein (`StartMinimized`, `Autostart` …) | REG_DWORD 1/0 | `…\Enforced` → `Autostart` = `1` |
+| `DoorStations` | REG_MULTI_SZ, eine Zeile `SipUser=Name` je Sprechstelle | `…\Enforced` → `DoorStations` = `621=Haustür` |
+| `AllowSettings` | REG_DWORD 1/0, direkt unter `SipIntercom` | `0` = *Einstellungen …* ausblenden |
+
+```bat
+reg add "HKLM\Software\Policies\SipIntercom\Enforced\Sip" /v Server /t REG_SZ /d pbx.firma.local /f
+reg add "HKLM\Software\Policies\SipIntercom\Enforced" /v DoorStations /t REG_MULTI_SZ /d "621=Haustür\0622=Garage" /f
+reg add "HKLM\Software\Policies\SipIntercom" /v AllowSettings /t REG_DWORD /d 0 /f
+```
+
+Ist eine Vorgabe fehlerhaft (z. B. Text bei `Port`), startet das Programm nicht und nennt die Stelle.
+Ein in `policy.json` vorgegebenes Passwort steht im Klartext und ist für alle Benutzer des PCs lesbar.
+Ist die Einrichtung noch nicht vollständig (z. B. Passwort fehlt), erscheint sie auch bei `AllowSettings: false`.
+Änderungen an den Vorgaben gelten nach einem Neustart des Programms.
 
 ## FreePBX einrichten
 

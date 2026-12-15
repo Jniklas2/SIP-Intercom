@@ -23,6 +23,9 @@ public partial class App : Application
     private IntercomPhone? _phone;
     private MainWindow? _window;
     private IntercomConfig? _config;
+    /// <summary>The user's own file without administrator settings, so that saving keeps their values.</summary>
+    private IntercomConfig? _userConfig;
+    private ConfigPolicy _policy = ConfigPolicy.Empty;
     private string _configPath = "";
     private string? _configArgument;
     private bool _videoAvailable;
@@ -68,16 +71,23 @@ public partial class App : Application
             MigrateLegacyConfig();
         }
 
+        if (!LoadPolicy())
+        {
+            Shutdown(1);
+            return;
+        }
+
         var config = LoadOrSetUp();
         if (config == null)
         {
             Shutdown(0);
             return;
         }
+        EnforceAutostart();
 
         _videoAvailable = InitialiseFFmpeg();
 
-        _tray = new TrayIcon(_configPath, LogDirectory);
+        _tray = new TrayIcon(_configPath, LogDirectory, _policy.SettingsAllowed);
         _tray.OpenRequested += ShowMainWindow;
         _tray.SettingsRequested += OpenSettings;
         _tray.ExitRequested += ExitApplication;
@@ -101,50 +111,80 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Reads the administrator settings (policy.json, registry). False if they are broken.</summary>
+    private bool LoadPolicy()
+    {
+        try
+        {
+            _policy = PolicyLoader.Load();
+        }
+        catch (Exception ex) when (ex is ConfigException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            _logger.LogError(ex, "Administrator settings cannot be read.");
+            MessageBox.Show($"Die Vorgaben des Administrators sind fehlerhaft:{Environment.NewLine}{Environment.NewLine}{ex.Message}" +
+                            $"{Environment.NewLine}{Environment.NewLine}Bitte an den Administrator wenden.",
+                Caption, MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
+        }
+
+        if (!_policy.IsEmpty)
+        {
+            _logger.LogInformation("Administrator settings from {Sources}; settings dialog {Allowed}.",
+                string.Join(", ", _policy.Sources), _policy.SettingsAllowed ? "allowed" : "hidden");
+        }
+        return true;
+    }
+
     /// <summary>
-    /// Loads the configuration. If it is missing, still the sample or invalid, the setup dialog is shown.
-    /// Returns null if the user cancels.
+    /// Loads the configuration (with the administrator settings applied). If it is missing, still the sample or
+    /// invalid, the setup dialog is shown. Returns null if the user cancels.
     /// </summary>
     private IntercomConfig? LoadOrSetUp()
     {
-        IntercomConfig? existing = null;
+        string? userJson = null;
         if (File.Exists(_configPath))
         {
             try
             {
-                existing = IntercomConfig.Load(_configPath, validate: false);
+                userJson = File.ReadAllText(_configPath);
+                _userConfig = IntercomConfig.Parse(userJson, validate: false);
             }
-            catch (ConfigException ex)
+            catch (Exception ex) when (ex is ConfigException or System.Text.Json.JsonException)
             {
+                var message = ex is ConfigException ? ex.Message : $"Konfigurationsdatei ist kein gültiges JSON: {ex.Message}";
                 _logger.LogError(ex, "Configuration file cannot be read.");
-                if (!Ask($"{ex.Message}{Environment.NewLine}{Environment.NewLine}{_configPath}{Environment.NewLine}{Environment.NewLine}" +
+                if (!Ask($"{message}{Environment.NewLine}{Environment.NewLine}{_configPath}{Environment.NewLine}{Environment.NewLine}" +
                          "Neu einrichten? Die alte Datei wird als .bak gesichert."))
                 {
                     return null;
                 }
                 File.Copy(_configPath, _configPath + ".bak", overwrite: true);
+                userJson = null;
+                _userConfig = null;
             }
+        }
 
-            if (existing != null && !ConfigStore.NeedsSetup(existing))
+        // Without a file, the administrator settings alone may already be complete.
+        var existing = _policy.Apply(userJson);
+        if (!ConfigStore.NeedsSetup(existing))
+        {
+            try
             {
-                try
+                existing.Validate();
+                return existing;
+            }
+            catch (ConfigException ex)
+            {
+                _logger.LogError(ex, "Invalid configuration.");
+                if (!Ask($"{ex.Message}{Environment.NewLine}{Environment.NewLine}Einstellungen jetzt korrigieren?"))
                 {
-                    existing.Validate();
-                    return existing;
-                }
-                catch (ConfigException ex)
-                {
-                    _logger.LogError(ex, "Invalid configuration.");
-                    if (!Ask($"{ex.Message}{Environment.NewLine}{Environment.NewLine}Einstellungen jetzt korrigieren?"))
-                    {
-                        return null;
-                    }
+                    return null;
                 }
             }
         }
 
         _logger.LogInformation("Showing the setup dialog.");
-        var setup = new SetupWindow(existing ?? new IntercomConfig(), _configPath, firstRun: true);
+        var setup = new SetupWindow(existing, _configPath, firstRun: true, _policy);
         if (setup.ShowDialog() != true)
         {
             return null;
@@ -154,8 +194,27 @@ public partial class App : Application
         {
             return null;
         }
-        ApplyAutostart(setup.AutostartEnabled);
-        return setup.Result;
+        if (_policy.EnforcedAutostart == null)
+        {
+            ApplyAutostart(setup.AutostartEnabled);
+        }
+        return _policy.Apply(setup.Result);
+    }
+
+    /// <summary>If the administrator fixed "Mit Windows starten", set it on every start (e.g. after the exe moved).</summary>
+    private void EnforceAutostart()
+    {
+        if (_policy.EnforcedAutostart is bool enabled)
+        {
+            try
+            {
+                Autostart.Set(enabled, _configArgument);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Applying the start with Windows set by the administrator failed.");
+            }
+        }
     }
 
     private void ApplyAutostart(bool enabled)
@@ -173,11 +232,14 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Saves the user's file; values set by the administrator are not written into it.</summary>
     private bool SaveConfig(IntercomConfig config)
     {
         try
         {
-            ConfigStore.Save(config, _configPath);
+            var own = _policy.WithoutEnforced(config, _userConfig);
+            ConfigStore.Save(own, _configPath);
+            _userConfig = own;
             _logger.LogInformation("Configuration saved to {Path}.", _configPath);
             return true;
         }
@@ -226,9 +288,14 @@ public partial class App : Application
         {
             _logger.LogError(ex, "Starting the SIP stack failed.");
             _tray?.SetRegistration(RegistrationState.Failed, "SIP konnte nicht gestartet werden");
-            if (Ask($"SIP konnte nicht gestartet werden:{Environment.NewLine}{ex.Message}{Environment.NewLine}{Environment.NewLine}" +
-                    $"Ist der lokale Port ({config.Sip.LocalPort}) schon von einem anderen Programm belegt?{Environment.NewLine}{Environment.NewLine}" +
-                    "Einstellungen öffnen?"))
+            var message = $"SIP konnte nicht gestartet werden:{Environment.NewLine}{ex.Message}{Environment.NewLine}{Environment.NewLine}" +
+                          $"Ist der lokale Port ({config.Sip.LocalPort}) schon von einem anderen Programm belegt?";
+            if (!_policy.SettingsAllowed)
+            {
+                MessageBox.Show(message, Caption, MessageBoxButton.OK, MessageBoxImage.Error);
+                ExitApplication();
+            }
+            else if (Ask(message + Environment.NewLine + Environment.NewLine + "Einstellungen öffnen?"))
             {
                 OpenSettings();
             }
@@ -253,7 +320,7 @@ public partial class App : Application
 
     private void OpenSettings()
     {
-        if (_config == null || _exiting) return;
+        if (_config == null || _exiting || !_policy.SettingsAllowed) return;
 
         if (_phone != null && _phone.State != CallState.Idle)
         {
@@ -273,7 +340,7 @@ public partial class App : Application
 
         // Edit a copy, so that Cancel leaves the running configuration untouched.
         var copy = IntercomConfig.Parse(ConfigStore.ToJson(_config), validate: false);
-        var setup = new SetupWindow(copy, _configPath, firstRun: false);
+        var setup = new SetupWindow(copy, _configPath, firstRun: false, _policy);
         if (_window is { IsVisible: true })
         {
             setup.Owner = _window;
@@ -284,12 +351,15 @@ public partial class App : Application
         {
             return;
         }
-        ApplyAutostart(setup.AutostartEnabled);
+        if (_policy.EnforcedAutostart == null)
+        {
+            ApplyAutostart(setup.AutostartEnabled);
+        }
 
         bool wasVisible = _window?.IsVisible ?? true;
         _logger.LogInformation("Restarting the SIP stack with the new settings.");
         StopIntercom();
-        StartIntercom(setup.Result, wasVisible);
+        StartIntercom(_policy.Apply(setup.Result), wasVisible);
     }
 
     private void StopIntercom()

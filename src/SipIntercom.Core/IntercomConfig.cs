@@ -24,7 +24,7 @@ public sealed class IntercomConfig
 
     public LoggingSettings Logging { get; set; } = new();
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    internal static JsonSerializerOptions JsonOptions { get; } = new()
     {
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,

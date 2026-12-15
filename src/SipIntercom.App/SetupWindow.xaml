@@ -112,6 +112,9 @@
         <CheckBox x:Name="AutostartBox" Content="Mit Windows starten (beim Anmelden an Windows)" Margin="2,0,0,6" />
         <CheckBox x:Name="StartMinimizedBox" Content="Beim Start nur im Infobereich (Tray) starten, Fenster erst beim Klingeln" Margin="2,0,0,8" />
 
+        <TextBlock x:Name="PolicyText" Style="{StaticResource Hint}" Visibility="Collapsed" Margin="0,0,0,8"
+                   Text="🔒 Ausgegraute Einstellungen hat der Administrator festgelegt, sie lassen sich hier nicht ändern." />
+
         <TextBlock x:Name="ErrorText" Foreground="#C62828" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,8" />
 
         <DockPanel Margin="0,8,0,0">

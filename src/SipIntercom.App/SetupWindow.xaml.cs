@@ -11,7 +11,10 @@ namespace SipIntercom.App;
 /// </summary>
 public partial class SetupWindow : Window
 {
+    private const string LockedHint = "Vom Administrator festgelegt";
+
     private readonly IntercomConfig _config;
+    private readonly ConfigPolicy _policy;
     private readonly ObservableCollection<DoorStationSettings> _stations;
 
     /// <summary>The saved configuration after <see cref="Window.ShowDialog"/> returned true.</summary>
@@ -20,11 +23,13 @@ public partial class SetupWindow : Window
     /// <summary>State of "Mit Windows starten" after <see cref="Window.ShowDialog"/> returned true.</summary>
     public bool AutostartEnabled => AutostartBox.IsChecked == true;
 
-    /// <param name="config">Copy of the configuration to edit; it is changed in place.</param>
-    public SetupWindow(IntercomConfig config, string configPath, bool firstRun)
+    /// <param name="config">Copy of the configuration to edit (administrator settings already applied); it is changed in place.</param>
+    /// <param name="policy">Administrator settings: enforced fields are shown but cannot be changed.</param>
+    public SetupWindow(IntercomConfig config, string configPath, bool firstRun, ConfigPolicy policy)
     {
         InitializeComponent();
         _config = config;
+        _policy = policy;
 
         if (!firstRun)
         {
@@ -49,9 +54,34 @@ public partial class SetupWindow : Window
         DtmfCodeBox.Text = config.Door.DtmfCode;
         DtmfModeBox.SelectedIndex = config.Door.DtmfMode == DtmfMode.Info ? 1 : 0;
         StartMinimizedBox.IsChecked = config.Ui.StartMinimized;
-        AutostartBox.IsChecked = firstRun || Autostart.IsEnabled();
+        AutostartBox.IsChecked = policy.EnforcedAutostart ?? (firstRun ? policy.DefaultAutostart ?? true : Autostart.IsEnabled());
 
-        Loaded += (_, _) => (string.IsNullOrWhiteSpace(ServerBox.Text) ? ServerBox : (Control)UserBox).Focus();
+        Lock(ServerBox, "Sip.Server");
+        Lock(PortBox, "Sip.Port");
+        Lock(TransportBox, "Sip.Transport");
+        Lock(UserBox, "Sip.Username");
+        Lock(PasswordBox, "Sip.Password");
+        Lock(AuthUserBox, "Sip.AuthUsername");
+        Lock(LocalPortBox, "Sip.LocalPort");
+        Lock(StationsGrid, "DoorStations");
+        Lock(DtmfCodeBox, "Door.DtmfCode");
+        Lock(DtmfModeBox, "Door.DtmfMode");
+        Lock(AutostartBox, ConfigPolicy.AutostartKey);
+        Lock(StartMinimizedBox, "Ui.StartMinimized");
+
+        Loaded += (_, _) => new Control[] { ServerBox, UserBox, PasswordBox }
+            .FirstOrDefault(c => c.IsEnabled && c is not TextBox { Text.Length: > 0 } && c is not PasswordBox { Password.Length: > 0 })
+            ?.Focus();
+    }
+
+    /// <summary>Greys out a field the administrator has fixed.</summary>
+    private void Lock(Control control, string path)
+    {
+        if (!_policy.IsEnforced(path)) return;
+        control.IsEnabled = false;
+        control.ToolTip = LockedHint;
+        ToolTipService.SetShowOnDisabled(control, true);
+        PolicyText.Visibility = Visibility.Visible;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -77,7 +107,7 @@ public partial class SetupWindow : Window
         _config.Door.DtmfMode = DtmfModeBox.SelectedIndex == 1 ? DtmfMode.Info : DtmfMode.Rfc2833;
         _config.Ui.StartMinimized = StartMinimizedBox.IsChecked == true;
 
-        if (string.IsNullOrEmpty(_config.Sip.Password))
+        if (string.IsNullOrEmpty(_config.Sip.Password) && !_policy.IsEnforced("Sip.Password"))
         {
             errors.Add("Passwort fehlt.");
         }
