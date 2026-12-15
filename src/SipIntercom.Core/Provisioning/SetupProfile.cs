@@ -17,6 +17,9 @@ public sealed class SetupProfile
     public int Port { get; set; } = 5060;
     public SipTransportKind Transport { get; set; } = SipTransportKind.Udp;
 
+    /// <summary>Local SIP port (source port) of the app on the tablet, 0 = any free port.</summary>
+    public int LocalPort { get; set; } = 5060;
+
     /// <summary>One "SIP user = Name" per line.</summary>
     public string DoorStations { get; set; } = "";
 
@@ -98,6 +101,7 @@ public sealed class SetupProfile
         config.Sip.Server = Server.Trim();
         config.Sip.Port = Port;
         config.Sip.Transport = Transport;
+        config.Sip.LocalPort = LocalPort;
         config.Sip.Username = (tablet.Username ?? "").Trim();
         config.Sip.Password = tablet.Password ?? "";
         config.Sip.AuthUsername = string.IsNullOrWhiteSpace(tablet.AuthUsername) ? null : tablet.AuthUsername.Trim();
@@ -121,7 +125,7 @@ public sealed class SetupProfile
     /// <summary>Paths fixed with <see cref="LockValues"/>: everything the tool sets.</summary>
     public static readonly string[] LockedPaths =
     [
-        "Sip.Server", "Sip.Port", "Sip.Transport", "Sip.Username", "Sip.Password", "Sip.AuthUsername",
+        "Sip.Server", "Sip.Port", "Sip.Transport", "Sip.LocalPort", "Sip.Username", "Sip.Password", "Sip.AuthUsername",
         "DoorStations", "Door.DtmfCode", "Door.DtmfMode", "Update.Source",
     ];
 

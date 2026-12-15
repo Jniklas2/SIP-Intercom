@@ -240,7 +240,8 @@ am Tablet adb übers Netzwerk an sein (beim Dnake A416 ab Werk auf Port 5555) un
 
 1. `SipIntercomAdmin.exe` starten. Fehlt adb, bietet das Tool an, die Android Platform-Tools von Google zu laden
    (nach `%LOCALAPPDATA%\SipIntercom\platform-tools`); alternativ `adb.exe` mit `AdbWinApi.dll` neben das Tool legen.
-2. `SipIntercom.apk` auswählen (leer lassen, um nur Einstellungen zu ändern), Server, Port, Sprechstellen, Türcode,
+2. `SipIntercom.apk` auswählen (leer lassen, um nur Einstellungen zu ändern), Server, Port, lokalen Port
+   (Quell-Port der App, beim Dnake A416 nicht 5070/5071), Sprechstellen, Türcode,
    Update-Quelle und Admin-PIN eintragen.
 3. Je Tablet IP-Adresse, Nebenstelle und Passwort eintragen und **Alle einrichten** drücken.
 

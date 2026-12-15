@@ -12,6 +12,7 @@ public sealed class ProvisioningTests
         ApkPath = @"C:\Releases\SipIntercom.apk",
         Server = "pbx.local",
         Port = 5070,
+        LocalPort = 5080,
         DoorStations = "100 = Haustür\n\n101=Tor",
         DtmfCode = "*9#",
         UpdateSource = "http://intranet/sip/",
@@ -29,6 +30,7 @@ public sealed class ProvisioningTests
         var config = profile.BuildConfig(tablet);
         Assert.Equal("pbx.local", config.Sip.Server);
         Assert.Equal(5070, config.Sip.Port);
+        Assert.Equal(5080, config.Sip.LocalPort);
         Assert.Equal("201", config.Sip.Username);
         Assert.Equal("geheim", config.Sip.Password);
         Assert.Equal(new[] { "Haustür", "Tor" }, config.DoorStations.Select(s => s.Name));
@@ -36,6 +38,7 @@ public sealed class ProvisioningTests
 
         var policy = ConfigPolicy.Parse(profile.BuildPolicy(config));
         Assert.True(policy.IsEnforced("Sip.Password"));
+        Assert.True(policy.IsEnforced("Sip.LocalPort"));
         Assert.False(policy.SettingsAllowed);
         Assert.Equal(true, policy.EnforcedAutostart);
     }

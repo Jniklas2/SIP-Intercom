@@ -71,7 +71,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                         </Grid.RowDefinitions>
 
@@ -87,24 +87,30 @@
                             </ComboBox>
                         </StackPanel>
 
-                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Sprechstellen" VerticalAlignment="Top" Margin="0,6,10,0" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Lokaler Port" />
                         <StackPanel Grid.Row="2" Grid.Column="1">
+                            <TextBox x:Name="LocalPort" Width="70" HorizontalAlignment="Left" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Quell-Port der App auf dem Tablet (Standard 5060, 0 = beliebig). Beim Dnake A416 belegt die eigene Firmware 5070/5071." />
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Sprechstellen" VerticalAlignment="Top" Margin="0,6,10,0" />
+                        <StackPanel Grid.Row="3" Grid.Column="1">
                             <TextBox x:Name="DoorStations" AcceptsReturn="True" Height="64" VerticalScrollBarVisibility="Auto" />
                             <TextBlock Style="{StaticResource Hint}" Text="Optional, je Zeile „SIP-Benutzer = Name“, z. B. „100 = Haustür“." />
                         </StackPanel>
 
-                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Türöffner-Code" />
-                        <TextBox Grid.Row="3" Grid.Column="1" x:Name="DtmfCode" />
+                        <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Türöffner-Code" />
+                        <TextBox Grid.Row="4" Grid.Column="1" x:Name="DtmfCode" />
 
-                        <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="DTMF-Verfahren" />
-                        <ComboBox Grid.Row="4" Grid.Column="1" x:Name="DtmfMode">
+                        <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="DTMF-Verfahren" />
+                        <ComboBox Grid.Row="5" Grid.Column="1" x:Name="DtmfMode">
                             <ComboBoxItem Content="RFC 2833 (RTP-Events)" />
                             <ComboBoxItem Content="SIP INFO" />
                         </ComboBox>
 
-                        <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="Update-Quelle" />
-                        <TextBox Grid.Row="5" Grid.Column="1" x:Name="UpdateSource" />
-                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Hint}" Text="Optional, http(s)-Adresse des Ordners mit version.json und SipIntercom.apk." />
+                        <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Update-Quelle" />
+                        <TextBox Grid.Row="6" Grid.Column="1" x:Name="UpdateSource" />
+                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Hint}" Text="Optional, http(s)-Adresse des Ordners mit version.json und SipIntercom.apk." />
                     </Grid>
                 </GroupBox>
 

@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         ApkPath.Text = p.ApkPath ?? "";
         Server.Text = p.Server;
         Port.Text = p.Port.ToString();
+        LocalPort.Text = p.LocalPort.ToString();
         Transport.SelectedIndex = p.Transport == SipTransportKind.Tcp ? 1 : 0;
         DoorStations.Text = p.DoorStations.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
         DtmfCode.Text = p.DtmfCode;
@@ -75,6 +76,7 @@ public partial class MainWindow : Window
             ApkPath = string.IsNullOrWhiteSpace(ApkPath.Text) ? null : ApkPath.Text.Trim(),
             Server = Server.Text.Trim(),
             Port = int.TryParse(Port.Text.Trim(), out var port) ? port : 0,
+            LocalPort = int.TryParse(LocalPort.Text.Trim(), out var localPort) ? localPort : -1,
             Transport = Transport.SelectedIndex == 1 ? SipTransportKind.Tcp : SipTransportKind.Udp,
             DoorStations = DoorStations.Text.Replace("\r\n", "\n"),
             DtmfCode = DtmfCode.Text.Trim(),
