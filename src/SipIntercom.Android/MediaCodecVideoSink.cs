@@ -2,6 +2,7 @@ using System.Net;
 using Android.Media;
 using Android.Views;
 using Microsoft.Extensions.Logging;
+using SipIntercom.Core;
 using SIPSorceryMedia.Abstractions;
 
 namespace SipIntercom.Android;
@@ -29,12 +30,15 @@ public static class VideoSurface
 /// <summary>
 /// Decodes the door station's video with the device's hardware decoder (MediaCodec) instead of FFmpeg.
 /// Receives complete frames from SIPSorcery: H.264 as Annex B access units, VP8 as whole frames.
+/// Unlike FFmpeg, the hardware decoder cannot hide a missing frame or packet: it shows green or smeared pictures
+/// until the next key frame. So after any gap it waits for a key frame and asks the door station for one.
 /// </summary>
-public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
+public sealed class MediaCodecVideoSink : IVideoSink, IKeyFrameAwareVideoSink, IDisposable
 {
     private const string MimeH264 = "video/avc";
     private const string MimeVp8 = "video/x-vnd.on2.vp8";
-    private const long InputTimeoutUs = 20_000;
+    // A hardware decoder that just started can take a while to free its first input buffers.
+    private const long InputTimeoutUs = 100_000;
     private const long OutputTimeoutUs = 20_000;
 
     private readonly ILogger _logger;
@@ -52,10 +56,14 @@ public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
     private int _width;
     private int _height;
     private int _loggedErrors;
+    private volatile bool _formatKnown;
+    private bool _framesSeen;
 
     public event VideoSinkSampleDecodedDelegate? OnVideoSinkDecodedSample;
 
     public event VideoSinkSampleDecodedFasterDelegate? OnVideoSinkDecodedSampleFaster { add { } remove { } }
+
+    public event Action<string>? KeyFrameNeeded;
 
     public MediaCodecVideoSink(ILogger logger)
     {
@@ -119,6 +127,7 @@ public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
         lock (_lock)
         {
             if (_closed) return;
+            _framesSeen = true;
 
             bool keyFrame = IsKeyFrame(format.Codec, payload);
             if (_codec == null || _codecMime != mime || _codecSurface != VideoSurface.Current)
@@ -145,7 +154,10 @@ public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
             int index = _codec!.DequeueInputBuffer(InputTimeoutUs);
             if (index < 0)
             {
-                return; // Decoder busy: drop this frame rather than delaying the RTP thread.
+                // Decoder busy: drop this frame rather than blocking the RTP thread. The following frames refer to it,
+                // so skip them too until the next key frame.
+                SkipToKeyFrame("decoder was busy, a video frame was dropped");
+                return;
             }
 
             var buffer = _codec.GetInputBuffer(index)!;
@@ -154,7 +166,7 @@ public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
             {
                 _logger.LogWarning("Video frame of {Bytes} bytes is larger than the decoder buffer ({Capacity}).", payload.Length, buffer.Capacity());
                 _codec.QueueInputBuffer(index, 0, 0, 0, 0);
-                _waitingForKeyFrame = true;
+                SkipToKeyFrame("video frame too large for the decoder");
                 return;
             }
             buffer.Put(payload);
@@ -186,6 +198,7 @@ public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
             codec.Configure(mediaFormat, surface, null, MediaCodecConfigFlags.None);
             codec.Start();
 
+            _formatKnown = false;
             _codec = codec;
             _codecMime = mime;
             _codecSurface = surface;
@@ -212,7 +225,9 @@ public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
                 int index = codec.DequeueOutputBuffer(info, OutputTimeoutUs);
                 if (index >= 0)
                 {
-                    codec.ReleaseOutputBuffer(index, render: true);
+                    // Some hardware decoders hand out garbage before they announced the picture format: don't show it.
+                    codec.ReleaseOutputBuffer(index, render: _formatKnown);
+                    if (!_formatKnown) continue;
                     // The picture is already on the screen; the phone only counts decoded pictures and their size.
                     OnVideoSinkDecodedSample?.Invoke(Array.Empty<byte>(), (uint)_width, (uint)_height, 0, VideoPixelFormatsEnum.Bgr);
                 }
@@ -221,6 +236,7 @@ public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
                     var format = codec.OutputFormat;
                     _width = CropSize(format, "crop-left", "crop-right", MediaFormat.KeyWidth);
                     _height = CropSize(format, "crop-top", "crop-bottom", MediaFormat.KeyHeight);
+                    _formatKnown = true;
                     _logger.LogInformation("Video decoder output: {Width}x{Height}.", _width, _height);
                 }
             }
@@ -268,16 +284,51 @@ public sealed class MediaCodecVideoSink : IVideoSink, IDisposable
         codec.Release();
     }
 
-    private void OnSurfaceChanged()
+    /// <summary>Called by the phone when a video RTP packet went missing.</summary>
+    public void OnVideoPacketLoss()
     {
         lock (_lock)
         {
+            if (_codec != null && !_closed)
+            {
+                SkipToKeyFrame("video packet lost");
+            }
+        }
+    }
+
+    /// <summary>Shows nothing more until the next key frame and asks the door station for one.</summary>
+    private void SkipToKeyFrame(string reason)
+    {
+        bool wasWaiting = _waitingForKeyFrame;
+        _waitingForKeyFrame = true;
+        if (!wasWaiting)
+        {
+            _logger.LogDebug("Waiting for the next key frame: {Reason}.", reason);
+            KeyFrameNeeded?.Invoke(reason);
+        }
+    }
+
+    private void OnSurfaceChanged()
+    {
+        bool requestKeyFrame = false;
+        lock (_lock)
+        {
+            // The call screen is ready while video already comes in: don't wait for the door station's next key frame.
+            if (!_closed && _codec == null && _framesSeen && VideoSurface.Current is { IsValid: true })
+            {
+                requestKeyFrame = true;
+            }
+
             // The old surface is gone (screen rotated, closed); start again with the next key frame on the new one.
             if (_codec != null && _codecSurface != VideoSurface.Current)
             {
                 _logger.LogDebug("Video surface changed, restarting the decoder at the next key frame.");
                 StopCodec();
             }
+        }
+        if (requestKeyFrame)
+        {
+            KeyFrameNeeded?.Invoke("video surface ready");
         }
     }
 

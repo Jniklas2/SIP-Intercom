@@ -52,6 +52,20 @@ public sealed record VideoFrame(byte[] Buffer, int Width, int Height, int Stride
 /// Creates the audio/video end points for one call. Implemented by the Windows app
 /// (microphone, speaker, FFmpeg video decoder) and by tests.
 /// </summary>
+/// <summary>
+/// For video decoders that cannot hide decoding errors, such as Android's hardware decoder: after a lost packet
+/// they show broken (green) pictures until the next key frame. The phone tells them about lost video packets,
+/// and they can ask for a new key frame instead of waiting for the door station's next one.
+/// </summary>
+public interface IKeyFrameAwareVideoSink
+{
+    /// <summary>Raised when the decoder needs a key frame; the argument says why (for the log).</summary>
+    event Action<string>? KeyFrameNeeded;
+
+    /// <summary>A video RTP packet was lost, the frame it belonged to is incomplete.</summary>
+    void OnVideoPacketLoss();
+}
+
 public interface ICallMediaFactory
 {
     /// <param name="audioEncoder">Encoder that must be used by the audio source/sink (handles mute).</param>
@@ -88,7 +102,13 @@ public sealed class IntercomPhone : IDisposable
         public uint RemoteSsrc;
         public int LastWidth;
         public int LastHeight;
+        public int LastSequence = -1;
+        public long LastOnDemandRequest;
+        public int KeyFrameRequests;
     }
+
+    /// <summary>Minimum time between two key frame requests from the decoder.</summary>
+    private static readonly TimeSpan OnDemandKeyFrameInterval = TimeSpan.FromSeconds(1);
 
     private readonly IntercomConfig _config;
     private readonly ICallMediaFactory _mediaFactory;
@@ -532,6 +552,7 @@ public sealed class IntercomPhone : IDisposable
         var endPoints = _mediaFactory.CreateMediaEndPoints(encoder);
 
         CallVideo? video = null;
+        var keyFrameAware = endPoints.VideoSink as IKeyFrameAwareVideoSink;
         if (endPoints.VideoSink != null)
         {
             video = new CallVideo { Sink = new VideoSinkAdapter(endPoints.VideoSink, _logger) };
@@ -576,7 +597,30 @@ public sealed class IntercomPhone : IDisposable
                     _logger.LogInformation("First video RTP packet from {RemoteEndPoint}: payload type {PayloadType}, SSRC {Ssrc}.",
                         remote, packet.Header.PayloadType, packet.Header.SyncSource);
                 }
+
+                int last = video.LastSequence;
+                video.LastSequence = packet.Header.SequenceNumber;
+                if (keyFrameAware != null && last >= 0 && IsSequenceGap((ushort)last, packet.Header.SequenceNumber))
+                {
+                    _logger.LogDebug("Video packet loss: sequence {Last} -> {Current}.", last, packet.Header.SequenceNumber);
+                    keyFrameAware.OnVideoPacketLoss();
+                }
             };
+
+            if (keyFrameAware != null)
+            {
+                keyFrameAware.KeyFrameNeeded += reason =>
+                {
+                    long now = Stopwatch.GetTimestamp();
+                    long last = Interlocked.Read(ref video.LastOnDemandRequest);
+                    if (last != 0 && Stopwatch.GetElapsedTime(last, now) < OnDemandKeyFrameInterval)
+                    {
+                        return;
+                    }
+                    Interlocked.Exchange(ref video.LastOnDemandRequest, now);
+                    _ = Task.Run(() => RequestKeyFrameAsync(session, video, Interlocked.Increment(ref video.KeyFrameRequests), reason));
+                };
+            }
 
             session.OnVideoSinkSample += (sample, width, height, stride, pixelFormat) =>
             {
@@ -670,7 +714,8 @@ public sealed class IntercomPhone : IDisposable
                 if (!decoding && nextRequest < KeyFrameRequestSeconds.Length && seconds >= KeyFrameRequestSeconds[nextRequest])
                 {
                     nextRequest++;
-                    await RequestKeyFrameAsync(session, video, nextRequest).ConfigureAwait(false);
+                    await RequestKeyFrameAsync(session, video, Interlocked.Increment(ref video.KeyFrameRequests), "no video picture yet")
+                        .ConfigureAwait(false);
                 }
 
                 if (!decoding && !problemReported && seconds >= VideoProblemSeconds)
@@ -790,8 +835,17 @@ public sealed class IntercomPhone : IDisposable
         }
     }
 
+    /// <summary>
+    /// True if packets are missing between two RTP sequence numbers. Reordered or repeated packets are no gap.
+    /// </summary>
+    internal static bool IsSequenceGap(ushort last, ushort current)
+    {
+        int step = (ushort)(current - last);
+        return step > 1 && step < 0x8000;
+    }
+
     /// <summary>Asks the door station for a new key frame (RTCP PLI + FIR and SIP INFO picture_fast_update).</summary>
-    private async Task RequestKeyFrameAsync(VoIPMediaSession session, CallVideo video, int attempt)
+    private async Task RequestKeyFrameAsync(VoIPMediaSession session, CallVideo video, int attempt, string reason)
     {
         bool rtcp = false;
         try
@@ -810,8 +864,8 @@ public sealed class IntercomPhone : IDisposable
             _logger.LogDebug(ex, "Sending the RTCP key frame request failed.");
         }
 
-        _logger.LogInformation("No video picture yet, requesting a key frame (attempt {Attempt}, RTCP PLI/FIR: {Rtcp}, SIP INFO picture_fast_update).",
-            attempt, rtcp ? "yes" : "no, no video packets yet");
+        _logger.LogInformation("Requesting a key frame: {Reason} (request {Attempt}, RTCP PLI/FIR: {Rtcp}, SIP INFO picture_fast_update).",
+            reason, attempt, rtcp ? "yes" : "no, no video packets yet");
 
         await SendInfoAsync(MediaControlContentType, PictureFastUpdateBody, "picture_fast_update").ConfigureAwait(false);
     }
