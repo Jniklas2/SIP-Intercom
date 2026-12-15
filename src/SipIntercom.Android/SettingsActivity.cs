@@ -249,6 +249,16 @@ public sealed class SettingsActivity : Activity
     private void SetUpDeviceOwnerSection()
     {
         bool owner = DeviceOwner.IsDeviceOwner(this);
+        var kiosk = FindViewById<CheckBox>(Resource.Id.kiosk)!;
+        kiosk.Checked = Prefs.Kiosk(this);
+        kiosk.Enabled = owner;
+        kiosk.CheckedChange += (_, e) =>
+        {
+            Prefs.SetKiosk(this, e.IsChecked);
+            DeviceOwner.ApplyKiosk(this, e.IsChecked);
+            MainActivity.KioskChanged();
+        };
+
         FindViewById<TextView>(Resource.Id.owner_status)!.Text = owner
             ? "Geräteeigentümer: ja. Updates werden ohne Rückfrage installiert."
             : "Geräteeigentümer: nein. Updates fragen am Gerät nach. Einrichten per adb: " +
@@ -279,6 +289,7 @@ public sealed class SettingsActivity : Activity
             .SetPositiveButton("Entfernen", (_, _) =>
             {
                 DeviceOwner.Remove(this);
+                MainActivity.KioskChanged();
                 SetUpDeviceOwnerStatusOnly();
             })!
             .SetNegativeButton("Abbrechen", (IDialogInterfaceOnClickListener?)null)!
@@ -289,6 +300,7 @@ public sealed class SettingsActivity : Activity
     {
         FindViewById<TextView>(Resource.Id.owner_status)!.Text = "Geräteeigentümer: nein (entfernt).";
         FindViewById(Resource.Id.remove_owner)!.Visibility = ViewStates.Gone;
+        FindViewById(Resource.Id.kiosk)!.Enabled = false;
     }
 
     private void ShowError(string text)

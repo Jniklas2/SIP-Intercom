@@ -42,7 +42,9 @@ public static class DeviceOwner
             home.AddCategory(Intent.CategoryHome);
             home.AddCategory(Intent.CategoryDefault);
             manager.AddPersistentPreferredActivity(admin, home, new ComponentName(context, Java.Lang.Class.FromType(typeof(MainActivity))));
-            logger.LogInformation("Device owner: microphone granted, fixed as home screen.");
+            ApplyKiosk(context, Prefs.Kiosk(context));
+            logger.LogInformation("Device owner: microphone granted, fixed as home screen, kiosk mode {Kiosk}.",
+                Prefs.Kiosk(context) ? "on" : "off");
         }
         catch (Exception ex)
         {
@@ -50,11 +52,30 @@ public static class DeviceOwner
         }
     }
 
+    /// <summary>
+    /// Kiosk mode: only this app may pin itself (lock task) and then nothing else is reachable: no home or
+    /// overview button, no status bar or notifications, no lock screen. The call screen pins itself in OnResume.
+    /// </summary>
+    public static void ApplyKiosk(Context context, bool on)
+    {
+        var manager = Manager(context);
+        if (manager == null || !IsDeviceOwner(context)) return;
+        var admin = Admin(context);
+        manager.SetLockTaskPackages(admin, on ? [context.PackageName!] : []);
+        manager.SetLockTaskFeatures(admin, LockTaskFeatures.None);
+        manager.SetStatusBarDisabled(admin, on);
+        manager.SetKeyguardDisabled(admin, on); // false if the device has a screen lock PIN; then it stays
+    }
+
+    /// <summary>True if the app should pin itself now.</summary>
+    public static bool KioskActive(Context context) => IsDeviceOwner(context) && Prefs.Kiosk(context);
+
     /// <summary>Gives up the device owner role (the home screen setting is removed with it).</summary>
     public static void Remove(Context context)
     {
         var manager = Manager(context);
         if (manager == null || !IsDeviceOwner(context)) return;
+        ApplyKiosk(context, false);
         manager.ClearPackagePersistentPreferredActivities(Admin(context), context.PackageName);
 #pragma warning disable CA1422 // deprecated, but still the only way for a device owner to give up the role
         manager.ClearDeviceOwnerApp(context.PackageName);

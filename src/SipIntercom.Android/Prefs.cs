@@ -23,6 +23,11 @@ public static class Prefs
 
     public static void SetAskedBattery(Context context) => Get(context).Edit()!.PutBoolean("askedBattery", true)!.Apply();
 
+    /// <summary>Kiosk mode (only as device owner): the app pins itself, nothing else can be opened. Default on.</summary>
+    public static bool Kiosk(Context context) => Get(context).GetBoolean("kiosk", true);
+
+    public static void SetKiosk(Context context, bool value) => Get(context).Edit()!.PutBoolean("kiosk", value)!.Apply();
+
     /// <summary>Asked once for "Über anderen Apps einblenden".</summary>
     public static bool AskedOverlay(Context context) => Get(context).GetBoolean("askedOverlay", false);
 

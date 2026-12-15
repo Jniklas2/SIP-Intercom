@@ -75,6 +75,10 @@
             <TextView android:text="Neue Admin-PIN (leer = unverändert, mindestens 4 Ziffern)" style="@style/Label" />
             <EditText android:id="@+id/new_pin" style="@style/Field" android:inputType="numberPassword" />
 
+            <CheckBox android:id="@+id/kiosk" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Kiosk-Modus: App fixieren, Android-Einstellungen, Statusleiste und Home-Taste sperren (nur als Geräteeigentümer)" />
+
             <TextView android:id="@+id/owner_status" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="12dp" android:alpha="0.8" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">

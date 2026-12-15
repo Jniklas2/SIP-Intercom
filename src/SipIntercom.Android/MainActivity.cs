@@ -51,6 +51,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        _current = this;
 
         // Show the call above the lock screen and switch the display on.
         SetShowWhenLocked(true);
@@ -119,11 +120,21 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         IsInFront = true;
         IntercomService.Changed += OnServiceChanged;
         IntercomService.Instance?.OnCallScreenShown();
+        if (ApplyKiosk())
+        {
+            return; // pinned: system screens for permissions cannot be opened, and the device owner needs none of them
+        }
         if (_permissionsRequested)
         {
             AskForNextPermission(); // back from a system screen: ask for the next permission, if any
         }
         Render();
+    }
+
+    protected override void OnDestroy()
+    {
+        if (_current == this) _current = null;
+        base.OnDestroy();
     }
 
     protected override void OnPause()
@@ -150,6 +161,35 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     }
 
     private void OnServiceChanged() => RunOnUiThread(Render);
+
+    /// <summary>Pins the app (kiosk mode as device owner) or releases it. True if pinned.</summary>
+    private bool ApplyKiosk()
+    {
+        var activityManager = (ActivityManager)GetSystemService(ActivityService)!;
+        bool pinned = activityManager.LockTaskModeState != LockTaskMode.None;
+        bool wanted = DeviceOwner.KioskActive(this);
+        try
+        {
+            if (wanted && !pinned) StartLockTask();
+            else if (!wanted && pinned) StopLockTask();
+        }
+        catch (Exception ex)
+        {
+            Toast.MakeText(this, "Kiosk-Modus: " + ex.Message, ToastLength.Long)!.Show();
+        }
+        return wanted;
+    }
+
+    /// <summary>
+    /// Called by the admin settings after the kiosk switch changed: releases the pinning at once; switching it on
+    /// takes effect when this screen is in front again (OnResume).
+    /// </summary>
+    public static void KioskChanged()
+    {
+        if (_current != null && !DeviceOwner.KioskActive(_current)) _current.ApplyKiosk();
+    }
+
+    private static MainActivity? _current;
 
     private void Render()
     {

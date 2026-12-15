@@ -226,6 +226,10 @@ adb shell dpm set-device-owner io.github.jniklas2.sipintercom/.AdminReceiver
 ```
 
 Als Geräteeigentümer erteilt sich die App außerdem das Mikrofon-Recht selbst und bleibt fest der Startbildschirm.
+Dazu kommt der **Kiosk-Modus** (Standard an, abschaltbar in den Admin-Einstellungen): Die App fixiert sich, Home- und
+Übersicht-Taste, Statusleiste, Benachrichtigungen und Sperrbildschirm sind gesperrt, die Android-Einstellungen also
+nicht mehr erreichbar. Wer an das System muss, öffnet die Admin-Einstellungen (langer Druck auf den Titel, PIN) und
+schaltet den Kiosk-Modus vorübergehend ab.
 Aufheben lässt sich das nur in den Admin-Einstellungen (*Geräteeigentümer entfernen*) oder durch Zurücksetzen auf
 Werkseinstellungen.
 
