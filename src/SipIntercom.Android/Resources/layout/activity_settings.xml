@@ -51,6 +51,9 @@
             </LinearLayout>
         </LinearLayout>
 
+        <TextView android:text="Update-Quelle (http(s)-Adresse des Update-Ordners mit version.json, leer = keine automatischen Updates)" style="@style/Label" />
+        <EditText android:id="@+id/update_source" style="@style/Field" android:inputType="textUri" android:hint="http://intranet/sipintercom/" />
+
         <CheckBox android:id="@+id/start_on_boot" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:text="Nach dem Einschalten des Geräts automatisch starten" />
         <CheckBox android:id="@+id/verbose" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -71,6 +74,15 @@
                 android:layout_marginTop="8dp" android:text="Einstellungen für Benutzer ganz ausblenden" />
             <TextView android:text="Neue Admin-PIN (leer = unverändert, mindestens 4 Ziffern)" style="@style/Label" />
             <EditText android:id="@+id/new_pin" style="@style/Field" android:inputType="numberPassword" />
+
+            <TextView android:id="@+id/owner_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:alpha="0.8" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/check_updates" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Jetzt nach Updates suchen" android:textAllCaps="false" />
+                <Button android:id="@+id/remove_owner" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp" android:text="Geräteeigentümer entfernen" android:textAllCaps="false" />
+            </LinearLayout>
         </LinearLayout>
 
         <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content"

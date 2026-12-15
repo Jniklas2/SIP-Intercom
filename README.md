@@ -207,8 +207,27 @@ App-Speicher, im selben Format wie unter Windows. Nach fünf falschen PINs ist d
 
 Das Video dekodiert der Hardware-Decoder des Tablets (H.264 oder VP8), FFmpeg ist nicht nötig. Die Einstellungen
 liegen im Speicher der App (`appsettings.json`, gleiches Format wie unter Windows); das Log zeigt
-`adb logcat -s SipIntercom`. Automatische Updates gibt es unter Android noch nicht:
-ein Update ist einfach die neue APK installieren, die Einstellungen bleiben dabei erhalten.
+`adb logcat -s SipIntercom`.
+
+**Updates (Android):** Wie unter Windows aus dem Update-Ordner, hier aber nur über eine http(s)-Adresse
+(Netzwerkfreigaben gehen unter Android nicht). Das Release legt `SipIntercom.apk` neben die exe und trägt sie in der
+`version.json` ein (`AndroidFile`, `AndroidSha256`). In den Einstellungen unter *Update-Quelle* die Adresse eintragen,
+z. B. `http://intranet/sipintercom/`. Die App prüft eine Minute nach dem Start und danach alle
+`Update.CheckIntervalHours` Stunden, lädt eine andere APK, prüft die Prüfsumme und installiert sie, sobald weder ein
+Anruf klingelt noch ein Gespräch läuft. Von Hand: Admin-Einstellungen → *Jetzt nach Updates suchen*. Die Einstellungen
+bleiben bei Updates erhalten.
+
+Ohne weiteres fragt Android bei jedem Update am Tablet nach (und beim ersten Mal, ob die App Apps installieren darf).
+**Ohne Rückfrage** geht es, wenn die App Geräteeigentümer (Device Owner) ist. Das wird einmalig per adb eingerichtet,
+auf dem Tablet darf dafür kein Konto angemeldet sein:
+
+```
+adb shell dpm set-device-owner io.github.jniklas2.sipintercom/.AdminReceiver
+```
+
+Als Geräteeigentümer erteilt sich die App außerdem das Mikrofon-Recht selbst und bleibt fest der Startbildschirm.
+Aufheben lässt sich das nur in den Admin-Einstellungen (*Geräteeigentümer entfernen*) oder durch Zurücksetzen auf
+Werkseinstellungen.
 
 ## FreePBX einrichten
 

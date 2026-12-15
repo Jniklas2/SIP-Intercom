@@ -180,7 +180,14 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           $hash = (Get-FileHash publish/SipIntercom.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          $json = [ordered]@{ Version = $env:VERSION; File = 'SipIntercom.exe'; Sha256 = $hash } | ConvertTo-Json
+          $manifest = [ordered]@{ Version = $env:VERSION; File = 'SipIntercom.exe'; Sha256 = $hash }
+          # Die Android-App holt sich ihr Update aus demselben Ordner.
+          if (Test-Path publish-android/SipIntercom.apk) {
+            Copy-Item publish-android/SipIntercom.apk publish/SipIntercom.apk
+            $manifest.AndroidFile = 'SipIntercom.apk'
+            $manifest.AndroidSha256 = (Get-FileHash publish/SipIntercom.apk -Algorithm SHA256).Hash.ToLowerInvariant()
+          }
+          $json = $manifest | ConvertTo-Json
           Set-Content -Path publish/version.json -Value $json -Encoding utf8NoBOM
           Get-Content publish/version.json
 
@@ -195,4 +202,4 @@ jobs:
           files: |
             publish/SipIntercom.exe
             publish/version.json
-            publish-android/SipIntercom.apk
+            publish/SipIntercom.apk

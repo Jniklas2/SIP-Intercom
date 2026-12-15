@@ -20,7 +20,8 @@ public sealed class BootReceiver : BroadcastReceiver
         {
             IntercomService.Start(context);
         }
-        if (booted && startOnBoot && Prefs.CanComeToFront(context))
+        // After booting and after an update (which closes the app) the screen comes back, as on a kiosk.
+        if (startOnBoot && Prefs.CanComeToFront(context))
         {
             try
             {

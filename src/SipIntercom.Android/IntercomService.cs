@@ -30,6 +30,7 @@ public sealed class IntercomService : Service
     private PowerManager.WakeLock? _wakeLock;
     private WifiManager.WifiLock? _wifiLock;
     private RingtonePlayer? _ringtone;
+    private AppUpdater? _updater;
     private Handler? _main;
 
     /// <summary>The running service, or null.</summary>
@@ -76,6 +77,7 @@ public sealed class IntercomService : Service
         var version = PackageManager!.GetPackageInfo(PackageName!, 0)!.VersionName;
         _logger.LogInformation("SIP-Intercom {Version} (Android {Release}, {Model}) starting.", version, Build.VERSION.Release, Build.Model);
 
+        DeviceOwner.Apply(this, _logger);
         CreateChannels();
         StartForeground(StatusNotificationId, BuildStatusNotification());
 
@@ -191,6 +193,8 @@ public sealed class IntercomService : Service
         };
 
         Phone = phone;
+        _updater = new AppUpdater(this, config.Update, () => CallState == CallState.Idle, Logging.Factory.CreateLogger("Update"));
+        _updater.Start();
         SetRegistration(RegistrationState.Registering, null);
         try
         {
@@ -204,8 +208,14 @@ public sealed class IntercomService : Service
         }
     }
 
+    /// <summary>Checks for an update now (admin settings). Returns a sentence for the user.</summary>
+    public Task<string> CheckForUpdatesAsync() =>
+        _updater?.CheckAsync() ?? Task.FromResult("Die Sprechstelle ist noch nicht eingerichtet.");
+
     private void StopPhone()
     {
+        _updater?.Dispose();
+        _updater = null;
         _ringtone?.Stop();
         CancelCallNotification();
         var phone = Phone;

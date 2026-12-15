@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Geräteeigentümer (Device Owner): keine besonderen Richtlinien nötig, es geht nur um stille Updates und Rechte. -->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-policies />
+</device-admin>

@@ -1,4 +1,5 @@
 using Android.App;
+using Android.Content;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
@@ -31,7 +32,7 @@ public sealed class SettingsActivity : Activity
     private CheckBox _lockSettings = null!;
     private EditText _newPin = null!;
     private EditText _server = null!, _port = null!, _user = null!, _password = null!, _authUser = null!, _localPort = null!;
-    private EditText _stations = null!, _dtmfCode = null!;
+    private EditText _stations = null!, _dtmfCode = null!, _updateSource = null!;
     private Spinner _transport = null!, _dtmfMode = null!;
     private CheckBox _startOnBoot = null!, _verbose = null!;
     private TextView _error = null!;
@@ -49,6 +50,7 @@ public sealed class SettingsActivity : Activity
         _localPort = FindViewById<EditText>(Resource.Id.local_port)!;
         _stations = FindViewById<EditText>(Resource.Id.stations)!;
         _dtmfCode = FindViewById<EditText>(Resource.Id.dtmf_code)!;
+        _updateSource = FindViewById<EditText>(Resource.Id.update_source)!;
         _transport = FindViewById<Spinner>(Resource.Id.transport)!;
         _dtmfMode = FindViewById<Spinner>(Resource.Id.dtmf_mode)!;
         _startOnBoot = FindViewById<CheckBox>(Resource.Id.start_on_boot)!;
@@ -72,6 +74,7 @@ public sealed class SettingsActivity : Activity
         _fields["DoorStations"] = _stations;
         _fields["Door.DtmfCode"] = _dtmfCode;
         _fields["Door.DtmfMode"] = _dtmfMode;
+        _fields["Update.Source"] = _updateSource;
         _fields[ConfigPolicy.AutostartKey] = _startOnBoot;
 
         FindViewById(Resource.Id.save)!.Click += (_, _) => Save();
@@ -113,6 +116,7 @@ public sealed class SettingsActivity : Activity
         _stations.Text = string.Join("\n", _config.DoorStations.Select(s => $"{s.SipUser} = {s.Name}"));
         _dtmfCode.Text = _config.Door.DtmfCode;
         _dtmfMode.SetSelection(_config.Door.DtmfMode == DtmfMode.Info ? 1 : 0);
+        _updateSource.Text = _config.Update.Source ?? "";
         _startOnBoot.Checked = _policy.EnforcedAutostart ?? Prefs.StartOnBoot(this);
         _verbose.Checked = _config.Logging.Verbose;
 
@@ -121,6 +125,7 @@ public sealed class SettingsActivity : Activity
             Title = "Admin-Einstellungen";
             FindViewById(Resource.Id.admin_section)!.Visibility = ViewStates.Visible;
             _lockSettings.Checked = !_policy.SettingsAllowed;
+            SetUpDeviceOwnerSection();
             foreach (var (path2, field) in _fields)
             {
                 // A "Festlegen" box right after each field.
@@ -186,6 +191,12 @@ public sealed class SettingsActivity : Activity
         _config.Door.DtmfCode = (_dtmfCode.Text ?? "").Trim();
         _config.Door.DtmfMode = _dtmfMode.SelectedItemPosition == 1 ? DtmfMode.Info : DtmfMode.Rfc2833;
         _config.Logging.Verbose = _verbose.Checked;
+        _config.Update.Source = string.IsNullOrWhiteSpace(_updateSource.Text) ? null : _updateSource.Text.Trim();
+        if (_config.Update.Source != null && !AppUpdater.IsValidSource(_config.Update.Source))
+        {
+            ShowError("Die Update-Quelle muss eine http(s)-Adresse sein (Netzwerkfreigaben gehen unter Android nicht).");
+            return;
+        }
 
         if (string.IsNullOrWhiteSpace(sip.Server) || string.IsNullOrWhiteSpace(sip.Username))
         {
@@ -233,6 +244,51 @@ public sealed class SettingsActivity : Activity
         }
         IntercomService.Restart(this);
         Finish();
+    }
+
+    private void SetUpDeviceOwnerSection()
+    {
+        bool owner = DeviceOwner.IsDeviceOwner(this);
+        FindViewById<TextView>(Resource.Id.owner_status)!.Text = owner
+            ? "Geräteeigentümer: ja. Updates werden ohne Rückfrage installiert."
+            : "Geräteeigentümer: nein. Updates fragen am Gerät nach. Einrichten per adb: " +
+              "adb shell dpm set-device-owner io.github.jniklas2.sipintercom/.AdminReceiver";
+
+        var check = FindViewById<Button>(Resource.Id.check_updates)!;
+        check.Click += async (_, _) =>
+        {
+            var service = IntercomService.Instance;
+            if (service == null) return;
+            check.Enabled = false;
+            try
+            {
+                var text = await service.CheckForUpdatesAsync();
+                if (!string.IsNullOrEmpty(text)) Toast.MakeText(this, text, ToastLength.Long)!.Show();
+            }
+            finally
+            {
+                check.Enabled = true;
+            }
+        };
+
+        var remove = FindViewById<Button>(Resource.Id.remove_owner)!;
+        remove.Visibility = owner ? ViewStates.Visible : ViewStates.Gone;
+        remove.Click += (_, _) => new AlertDialog.Builder(this)
+            .SetTitle("Geräteeigentümer entfernen?")!
+            .SetMessage("Danach fragt Android bei jedem Update nach. Zurück geht es nur per adb (dpm set-device-owner).")!
+            .SetPositiveButton("Entfernen", (_, _) =>
+            {
+                DeviceOwner.Remove(this);
+                SetUpDeviceOwnerStatusOnly();
+            })!
+            .SetNegativeButton("Abbrechen", (IDialogInterfaceOnClickListener?)null)!
+            .Show();
+    }
+
+    private void SetUpDeviceOwnerStatusOnly()
+    {
+        FindViewById<TextView>(Resource.Id.owner_status)!.Text = "Geräteeigentümer: nein (entfernt).";
+        FindViewById(Resource.Id.remove_owner)!.Visibility = ViewStates.Gone;
     }
 
     private void ShowError(string text)

@@ -93,6 +93,24 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(new string('a', 64), m.Sha256);
     }
 
+    [Fact]
+    public void Manifest_with_android_app()
+    {
+        var exe = new string('a', 64);
+        var apk = new string('B', 64);
+        var m = UpdateManifest.Parse("{ \"Version\": \"1.2.0\", \"Sha256\": \"" + exe + "\", \"AndroidFile\": \"SipIntercom.apk\", \"AndroidSha256\": \"" + apk + "\" }");
+        Assert.True(m.HasAndroid);
+        var android = m.ForAndroid();
+        Assert.Equal("SipIntercom.apk", android.File);
+        Assert.Equal(new string('b', 64), android.Sha256);
+        Assert.Equal("1.2.0", android.Version);
+
+        var withoutApk = UpdateManifest.Parse("{ \"Version\": \"1.2.0\", \"Sha256\": \"" + exe + "\" }");
+        Assert.False(withoutApk.HasAndroid);
+        Assert.Throws<UpdateException>(() => withoutApk.ForAndroid());
+        Assert.Throws<UpdateException>(() => UpdateManifest.Parse("{ \"Version\": \"1.2.0\", \"Sha256\": \"" + exe + "\", \"AndroidFile\": \"x.apk\" }"));
+    }
+
     private (byte[] Exe, string Manifest) Publish(string version, string? hash = null)
     {
         var exe = Encoding.UTF8.GetBytes("neue exe " + version + new string('x', 200_000));
