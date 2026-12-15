@@ -24,6 +24,8 @@ public sealed class IntercomConfig
 
     public LoggingSettings Logging { get; set; } = new();
 
+    public UpdateSettings Update { get; set; } = new();
+
     internal static JsonSerializerOptions JsonOptions { get; } = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -89,6 +91,12 @@ public sealed class IntercomConfig
                 errors.Add("Jeder Eintrag in DoorStations braucht SipUser und Name.");
                 break;
             }
+        }
+
+        if (Update.CheckIntervalHours < 0) errors.Add("Update.CheckIntervalHours darf nicht negativ sein.");
+        if (!string.IsNullOrWhiteSpace(Update.Source) && !Updates.UpdateSource.IsValid(Update.Source))
+        {
+            errors.Add("Update.Source muss ein Ordner (z. B. \\\\server\\freigabe\\SipIntercom) oder eine http(s)-Adresse sein.");
         }
 
         if (errors.Count > 0)
@@ -196,6 +204,19 @@ public sealed class LoggingSettings
 
     /// <summary>Writes every SIP message sent and received to the log. Off by default.</summary>
     public bool SipMessages { get; set; } = false;
+}
+
+public sealed class UpdateSettings
+{
+    /// <summary>
+    /// Where new versions are published: a folder (UNC path such as <c>\\server\share\SipIntercom</c>) or an
+    /// http(s) URL, each containing <c>version.json</c> and the exe. A path or URL ending in <c>.json</c> names the
+    /// manifest itself. Empty = no automatic updates.
+    /// </summary>
+    public string? Source { get; set; }
+
+    /// <summary>Hours between two checks. 0 = only check once after the start.</summary>
+    public int CheckIntervalHours { get; set; } = 4;
 }
 
 public sealed class ConfigException : Exception

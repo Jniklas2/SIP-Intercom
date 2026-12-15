@@ -188,6 +188,22 @@ public sealed class ConfigPolicyTests
         Assert.Equal(new[] { "policy.json", "HKLM" }, combined.Sources);
     }
 
+    [Fact]
+    public void Update_source_can_be_enforced_by_file_and_registry()
+    {
+        var file = ConfigPolicy.Parse("""{ "Enforced": { "Update": { "Source": "\\\\srv\\upd" } } }""");
+        Assert.Equal(@"\\srv\upd", file.Apply("""{ "Update": { "Source": "" } }""").Update.Source);
+        Assert.True(file.IsEnforced("Update.Source"));
+
+        var reg = ConfigPolicy.FromRegistry(new FakeKey
+        {
+            SubKeys = { ["Enforced"] = new FakeKey { SubKeys = { ["Update"] = new FakeKey { Values = { ["Source"] = "http://intranet/sip/", ["CheckIntervalHours"] = 6 } } } } },
+        }, "HKLM");
+        var c = reg.Apply((string?)null);
+        Assert.Equal("http://intranet/sip/", c.Update.Source);
+        Assert.Equal(6, c.Update.CheckIntervalHours);
+    }
+
     private sealed class FakeKey : IPolicyKey
     {
         public Dictionary<string, object> Values { get; } = new(StringComparer.OrdinalIgnoreCase);

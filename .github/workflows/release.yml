@@ -97,6 +97,17 @@ jobs:
           if ($files.Count -ne 1 -or $files[0].Name -ne 'SipIntercom.exe') { throw 'Erwartet wird genau eine SipIntercom.exe im Publish-Ordner.' }
           "### SipIntercom.exe: {0:N1} MB" -f ($files[0].Length / 1MB) >> $env:GITHUB_STEP_SUMMARY
 
+      # version.json für die automatischen Updates: zusammen mit der exe in den Update-Ordner (Freigabe oder Webserver) legen.
+      - name: version.json erzeugen
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $hash = (Get-FileHash publish/SipIntercom.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $json = [ordered]@{ Version = $env:VERSION; File = 'SipIntercom.exe'; Sha256 = $hash } | ConvertTo-Json
+          Set-Content -Path publish/version.json -Value $json -Encoding utf8NoBOM
+          Get-Content publish/version.json
+
       - name: GitHub-Release veröffentlichen
         uses: softprops/action-gh-release@v3
         with:
@@ -105,4 +116,6 @@ jobs:
           name: SIP-Intercom ${{ steps.version.outputs.version }}
           prerelease: ${{ steps.version.outputs.prerelease }}
           generate_release_notes: true
-          files: publish/SipIntercom.exe
+          files: |
+            publish/SipIntercom.exe
+            publish/version.json

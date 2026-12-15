@@ -116,6 +116,12 @@ public static class ConfigStore
         sb.AppendLine("  \"Logging\": {");
         L($"    \"Verbose\": {B(c.Logging.Verbose)},", "true = ausführlich: SDP, Codecs, RTP-Adressen, Video-Statistik");
         L($"    \"SipMessages\": {B(c.Logging.SipMessages)}", "true = alle SIP-Nachrichten vollständig mitschreiben");
+        sb.AppendLine("  },");
+        sb.AppendLine();
+        sb.AppendLine("  // Automatische Updates: Ordner (z. B. \\\\server\\freigabe\\SipIntercom) oder http(s)-Adresse mit version.json und SipIntercom.exe.");
+        sb.AppendLine("  \"Update\": {");
+        L($"    \"Source\": {S(c.Update.Source)},", "leer = keine automatischen Updates");
+        L($"    \"CheckIntervalHours\": {c.Update.CheckIntervalHours}", "Stunden zwischen zwei Prüfungen, 0 = nur nach dem Start");
         sb.AppendLine("  }");
         sb.AppendLine("}");
         return sb.ToString();

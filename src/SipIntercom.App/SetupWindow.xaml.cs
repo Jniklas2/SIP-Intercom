@@ -54,6 +54,7 @@ public partial class SetupWindow : Window
         DtmfCodeBox.Text = config.Door.DtmfCode;
         DtmfModeBox.SelectedIndex = config.Door.DtmfMode == DtmfMode.Info ? 1 : 0;
         StartMinimizedBox.IsChecked = config.Ui.StartMinimized;
+        UpdateSourceBox.Text = config.Update.Source ?? "";
         AutostartBox.IsChecked = policy.EnforcedAutostart ?? (firstRun ? policy.DefaultAutostart ?? true : Autostart.IsEnabled());
 
         Lock(ServerBox, "Sip.Server");
@@ -68,6 +69,7 @@ public partial class SetupWindow : Window
         Lock(DtmfModeBox, "Door.DtmfMode");
         Lock(AutostartBox, ConfigPolicy.AutostartKey);
         Lock(StartMinimizedBox, "Ui.StartMinimized");
+        Lock(UpdateSourceBox, "Update.Source");
 
         Loaded += (_, _) => new Control[] { ServerBox, UserBox, PasswordBox }
             .FirstOrDefault(c => c.IsEnabled && c is not TextBox { Text.Length: > 0 } && c is not PasswordBox { Password.Length: > 0 })
@@ -106,6 +108,7 @@ public partial class SetupWindow : Window
         _config.Door.DtmfCode = DtmfCodeBox.Text.Trim();
         _config.Door.DtmfMode = DtmfModeBox.SelectedIndex == 1 ? DtmfMode.Info : DtmfMode.Rfc2833;
         _config.Ui.StartMinimized = StartMinimizedBox.IsChecked == true;
+        _config.Update.Source = string.IsNullOrWhiteSpace(UpdateSourceBox.Text) ? null : UpdateSourceBox.Text.Trim();
 
         if (string.IsNullOrEmpty(_config.Sip.Password) && !_policy.IsEnforced("Sip.Password"))
         {
@@ -149,5 +152,6 @@ public partial class SetupWindow : Window
         .Replace("Sip.Server fehlt.", "SIP-Server fehlt.")
         .Replace("Sip.Username fehlt.", "Benutzer fehlt.")
         .Replace("Door.DtmfCode", "Türcode")
+        .Replace("Update.Source", "Update-Quelle")
         .Replace("Jeder Eintrag in DoorStations braucht SipUser und Name.", "Jede Sprechstelle braucht SIP-Benutzer und Name.");
 }

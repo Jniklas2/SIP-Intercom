@@ -28,6 +28,9 @@ public partial class App : Application
     private ConfigPolicy _policy = ConfigPolicy.Empty;
     private string _configPath = "";
     private string? _configArgument;
+    private StartupOptions _options = StartupOptions.Parse([]);
+    private UpdateService? _updates;
+    private DispatcherTimer? _updateWait;
     private bool _videoAvailable;
     private bool _trayHintShown;
     private bool _exiting;
@@ -40,36 +43,55 @@ public partial class App : Application
         base.OnStartup(e);
 
         // Optional argument: path of a configuration file, otherwise the per-user file in %APPDATA%.
-        _configArgument = e.Args.Length > 0 ? Path.GetFullPath(e.Args[0]) : null;
+        _options = StartupOptions.Parse(e.Args);
+        _configArgument = _options.ConfigArgument;
         _configPath = _configArgument ?? ConfigStore.DefaultPath;
 
-        _instance = SingleInstance.TryStart(_configPath, () => Dispatcher.BeginInvoke(ShowMainWindow));
-        if (_instance == null)
-        {
-            Shutdown(0); // Already running; that instance shows its window.
-            return;
-        }
-
         // Information by default; Logging.Verbose in appsettings.json switches to Debug once the config is loaded.
+        // Shared, because during an installation or update two processes write to it for a moment.
         _levelSwitch = new LoggingLevelSwitch(LogEventLevel.Information);
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.ControlledBy(_levelSwitch)
             .WriteTo.File(Path.Combine(LogDirectory, "sipintercom-.log"),
                 rollingInterval: RollingInterval.Day,
-                retainedFileCountLimit: 7)
+                retainedFileCountLimit: 7,
+                shared: true)
             .CreateLogger();
         _loggerFactory = new SerilogLoggerFactory(Log.Logger);
         SIPSorcery.LogFactory.Set(_loggerFactory);
         _logger = _loggerFactory.CreateLogger("SipIntercom");
 
         DispatcherUnhandledException += OnDispatcherUnhandledException;
-        SessionEnding += (_, _) => ExitApplication();
-        _logger.LogInformation("SIP-Intercom {Version} starting, configuration {Path}.", typeof(App).Assembly.GetName().Version, _configPath);
+        _logger.LogInformation("SIP-Intercom {Version} starting from {Exe}, configuration {Path}.",
+            Installation.CurrentVersion, Environment.ProcessPath, _configPath);
 
-        if (e.Args.Length == 0)
+        // Before the hand-over: an old appsettings.json is looked for next to this exe, not the installed one.
+        if (_configArgument == null)
         {
             MigrateLegacyConfig();
         }
+
+        if (!_options.PortableMode &&
+            Installation.TryHandOff(_options.ForRestart(_options.StartHidden ? [StartupOptions.Hidden] : []).ToList(), _logger))
+        {
+            Shutdown(0); // The installed exe takes over.
+            return;
+        }
+
+        _instance = SingleInstance.TryStart(_configPath,
+            () => Dispatcher.BeginInvoke(ShowMainWindow),
+            () => Dispatcher.BeginInvoke(OnExitRequested),
+            _options.ReplaceRunning);
+        if (_instance == null)
+        {
+            _logger.LogInformation("Already running, bringing that window to the front.");
+            Shutdown(0); // Already running; that instance shows its window.
+            return;
+        }
+
+        SessionEnding += (_, _) => ExitApplication();
+        Installation.CleanUp();
+        RepairAutostart();
 
         if (!LoadPolicy())
         {
@@ -91,8 +113,104 @@ public partial class App : Application
         _tray.OpenRequested += ShowMainWindow;
         _tray.SettingsRequested += OpenSettings;
         _tray.ExitRequested += ExitApplication;
+        _tray.UpdateCheckRequested += CheckForUpdatesNow;
 
-        StartIntercom(config, showWindow: !config.Ui.StartMinimized);
+        StartIntercom(config, showWindow: !config.Ui.StartMinimized && !_options.StartHidden);
+        if (_options.WasUpdated)
+        {
+            _tray.ShowInfo(Caption, $"Aktualisiert auf Version {Installation.CurrentVersion}.");
+        }
+    }
+
+    /// <summary>The start with Windows points to the exe that set it; after installing or moving it, follow along.</summary>
+    private void RepairAutostart()
+    {
+        if (!Installation.IsSingleFile || !Autostart.IsEnabled() || Autostart.PointsTo(Environment.ProcessPath))
+        {
+            return;
+        }
+        _logger.LogInformation("Start with Windows pointed to another exe, now {Exe}.", Environment.ProcessPath);
+        ApplyAutostart(true);
+    }
+
+    /// <summary>A newer version was started and asks this one to make room.</summary>
+    private void OnExitRequested()
+    {
+        if (_phone != null && _phone.State != CallState.Idle)
+        {
+            _logger.LogInformation("Another start asked this instance to exit, but a call is active.");
+            return;
+        }
+        _logger.LogInformation("Exiting for a newer version that was started.");
+        ExitApplication();
+    }
+
+    private async void CheckForUpdatesNow()
+    {
+        if (_updates == null || _exiting) return;
+        var text = await _updates.CheckAsync();
+        if (!string.IsNullOrEmpty(text) && !_exiting)
+        {
+            _tray?.ShowInfo(Caption, text);
+        }
+    }
+
+    private void StartUpdates(IntercomConfig config)
+    {
+        _updates = new UpdateService(config.Update, _loggerFactory!.CreateLogger("Update"));
+        _updates.UpdateReady += _ => InstallUpdateWhenIdle();
+        _updates.Start();
+    }
+
+    private void StopUpdates()
+    {
+        _updateWait?.Stop();
+        _updateWait = null;
+        _updates?.Dispose();
+        _updates = null;
+    }
+
+    /// <summary>Restarts with the downloaded version, but never while it rings or a call is active.</summary>
+    private void InstallUpdateWhenIdle()
+    {
+        if (TryInstallUpdate() || _updateWait != null) return;
+        _updateWait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        _updateWait.Tick += (_, _) =>
+        {
+            if (TryInstallUpdate())
+            {
+                _updateWait?.Stop();
+                _updateWait = null;
+            }
+        };
+        _updateWait.Start();
+    }
+
+    private bool TryInstallUpdate()
+    {
+        if (_exiting || _updates?.PendingVersion is not { } version) return true;
+        if (_phone != null && _phone.State != CallState.Idle) return false;
+        if (Windows.OfType<SetupWindow>().Any()) return false; // settings are being edited
+
+        try
+        {
+            _logger.LogInformation("Installing version {Version} and restarting.", version);
+            Installation.Swap(Installation.PendingExe);
+            var hidden = _window is not { IsVisible: true };
+            Installation.Start(Installation.InstalledExe,
+                _options.ForRestart(hidden ? [StartupOptions.Replace, StartupOptions.Updated, StartupOptions.Hidden]
+                                           : [StartupOptions.Replace, StartupOptions.Updated]));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Installing the update failed.");
+            _tray?.ShowInfo(Caption, $"Update auf Version {version} fehlgeschlagen: {ex.Message}");
+            StopUpdates(); // try again with the next start
+            return true;
+        }
+
+        ExitApplication();
+        return true;
     }
 
     /// <summary>Earlier versions kept appsettings.json next to the exe; take it over once.</summary>
@@ -280,6 +398,8 @@ public partial class App : Application
             window.Show();
         }
 
+        StartUpdates(config);
+
         try
         {
             phone.Start();
@@ -364,6 +484,7 @@ public partial class App : Application
 
     private void StopIntercom()
     {
+        StopUpdates();
         _window?.CloseForGood();
         _window = null;
         _phone?.Dispose();
