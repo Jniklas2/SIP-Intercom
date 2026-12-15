@@ -37,8 +37,12 @@ public static class Installation
     private static readonly Lazy<Task<string>> _currentSha256 = new(() =>
         Task.Run(() => UpdateSource.HashFileAsync(Environment.ProcessPath ?? throw new IOException("Programmpfad unbekannt."))));
 
-    /// <summary>True for the published single exe, false for a local build (dotnet build / run).</summary>
-    public static bool IsSingleFile => string.IsNullOrEmpty(typeof(Installation).Assembly.Location);
+    /// <summary>
+    /// True for the published single exe, false for a local build (dotnet build / run), which has its
+    /// SipIntercom.dll next to the exe. (Assembly.Location would work too, but triggers the single-file warning IL3000.)
+    /// </summary>
+    public static bool IsSingleFile { get; } =
+        !File.Exists(Path.Combine(AppContext.BaseDirectory, typeof(Installation).Assembly.GetName().Name + ".dll"));
 
     public static bool IsRunningInstalled =>
         string.Equals(Path.GetFullPath(Environment.ProcessPath ?? ""), InstalledExe, StringComparison.OrdinalIgnoreCase);
