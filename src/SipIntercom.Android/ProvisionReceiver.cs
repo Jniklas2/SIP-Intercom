@@ -14,6 +14,8 @@ namespace SipIntercom.Android;
 /// <item><c>policy</c>: policy.json, Base64 (UTF-8); <c>--ez clearPolicy true</c> removes the administrator settings.</item>
 /// <item><c>pin</c>: new admin PIN (at least four digits).</item>
 /// <item><c>kiosk</c>, <c>startOnBoot</c>: booleans (<c>--ez</c>).</item>
+/// <item><c>status</c> (<c>--ez</c>): only report the state (version, registration, device owner, …).</item>
+/// <item><c>exportLogs</c> (<c>--ez</c>): copy the logs to the app's shared folder, so adb can pull them.</item>
 /// </list>
 /// <code>adb shell am broadcast -f 32 -n io.github.jniklas2.sipintercom/.ProvisionReceiver --es config &lt;base64&gt; …</code>
 /// Result code -1 (OK) or 1 (error), the data text says what happened.
@@ -69,20 +71,77 @@ public sealed class ProvisionReceiver : BroadcastReceiver
                 done.Add("Autostart " + (Prefs.StartOnBoot(context) ? "an" : "aus"));
             }
 
-            DeviceOwner.Apply(context, logger);
-            MainActivity.KioskChanged();
-            IntercomService.Restart(context);
-
-            var owner = DeviceOwner.IsDeviceOwner(context) ? "Geräteeigentümer" : "kein Geräteeigentümer";
-            var text = $"OK: {(done.Count == 0 ? "nichts geändert" : string.Join(", ", done))}; {owner}";
-            logger.LogInformation("Set up by the admin tool: {Result}", text);
-            SetResult(Result.Ok, text, null);
+            if (done.Count > 0)
+            {
+                DeviceOwner.Apply(context, logger);
+                MainActivity.KioskChanged();
+                IntercomService.Restart(context);
+                var owner = DeviceOwner.IsDeviceOwner(context) ? "Geräteeigentümer" : "kein Geräteeigentümer";
+                var text = $"OK: {string.Join(", ", done)}; {owner}";
+                logger.LogInformation("Set up by the admin tool: {Result}", text);
+                SetResult(Result.Ok, text, null);
+            }
+            else if (intent.GetBooleanExtra("exportLogs", false))
+            {
+                SetResult(Result.Ok, ExportLogs(context), null);
+            }
+            else
+            {
+                SetResult(Result.Ok, Status(context), null);
+            }
         }
         catch (Exception ex) when (ex is ConfigException or FormatException or IOException or System.Text.Json.JsonException)
         {
             logger.LogWarning("Set-up by the admin tool refused: {Message}", ex.Message);
             SetResult(Result.FirstUser, "Fehler: " + ex.Message, null);
         }
+    }
+
+    /// <summary>State for the admin tool, one "Name: value" per line.</summary>
+    private static string Status(Context context)
+    {
+        var info = context.PackageManager!.GetPackageInfo(context.PackageName!, 0)!;
+        var service = IntercomService.Instance;
+        var config = service?.Config;
+        var lines = new List<string>
+        {
+            "Version: " + info.VersionName,
+            "Android: " + global::Android.OS.Build.VERSION.Release + " (" + global::Android.OS.Build.Model + ")",
+            "Dienst: " + (service == null ? "läuft nicht" : "läuft"),
+        };
+        if (service != null)
+        {
+            lines.Add("Anmeldung: " + service.Registration + (string.IsNullOrEmpty(service.RegistrationDetail) ? "" : " – " + service.RegistrationDetail));
+            lines.Add("Anruf: " + service.CallState);
+            if (config != null) lines.Add($"SIP: {config.Sip.Username}@{config.Sip.Server}:{config.Sip.Port} (lokal {config.Sip.LocalPort})");
+            if (service.StartError != null) lines.Add("Fehler: " + service.StartError);
+            if (service.LastEvent != null) lines.Add("Zuletzt: " + service.LastEvent);
+            lines.Add("Video: " + (service.VideoAvailable ? "Hardware-Decoder vorhanden" : "kein Decoder"));
+            lines.Add("Diagnose-Log: " + (config?.Logging.Verbose == true ? "an" : "aus"));
+        }
+        lines.Add("Geräteeigentümer: " + (DeviceOwner.IsDeviceOwner(context) ? "ja" : "nein") +
+                  ", Kiosk: " + (DeviceOwner.KioskActive(context) ? "an" : "aus") +
+                  ", Autostart: " + (AdminPolicy.StartOnBoot(context) ? "an" : "aus"));
+        lines.Add("Vorgaben: " + (File.Exists(AdminPolicy.PolicyPath(context)) ? "ja" : "keine") +
+                  ", Admin-PIN: " + (AdminPolicy.HasPin(context) ? "gesetzt" : "keine") +
+                  ", Über anderen Apps: " + (Prefs.CanComeToFront(context) ? "ja" : "nein"));
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>Copies the log files to the app's folder on the shared storage; returns that folder.</summary>
+    private static string ExportLogs(Context context)
+    {
+        var target = Path.Combine(context.GetExternalFilesDir(null)!.AbsolutePath, "logs");
+        if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+        Directory.CreateDirectory(target);
+        foreach (var file in Directory.EnumerateFiles(Logging.Directory))
+        {
+            // The current file is open for writing; share it for reading.
+            using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var copy = File.Create(Path.Combine(target, Path.GetFileName(file)));
+            source.CopyTo(copy);
+        }
+        return target;
     }
 
     private static string? Decode(string? base64, string name)

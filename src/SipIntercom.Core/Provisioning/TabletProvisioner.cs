@@ -99,7 +99,7 @@ public sealed class TabletProvisioner
                 "am", "broadcast", "-f", BroadcastFlags, "-n", ProvisionComponent,
                 "--es", "config", Base64(ConfigStore.ToJson(config)),
                 "--ez", "kiosk", profile.Kiosk ? "true" : "false",
-                "--ez", "startOnBoot", "true",
+                "--ez", "startOnBoot", profile.StartOnBoot ? "true" : "false",
             };
             // An empty extra would get lost on the device's shell, so "no policy" has its own flag.
             args.AddRange(policy.Length == 0 ? ["--ez", "clearPolicy", "true"] : ["--es", "policy", Base64(policy)]);
@@ -122,6 +122,88 @@ public sealed class TabletProvisioner
         {
             await _adb(["disconnect", serial], CancellationToken.None);
         }
+    }
+
+    /// <summary>Asks the app for its state (version, registration, device owner, …); returns it as text.</summary>
+    public async Task<string> QueryStatusAsync(TabletEntry tablet, CancellationToken ct)
+    {
+        var serial = tablet.Serial;
+        await ConnectAsync(serial, ct);
+        try
+        {
+            return await StatusAsync(serial, ct);
+        }
+        finally
+        {
+            await _adb(["disconnect", serial], CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Collects everything for an analysis into <paramref name="folder"/>: the app's state, its log files, the
+    /// system log (logcat) and a screenshot. Returns the list of files.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> CollectDiagnosticsAsync(TabletEntry tablet, string folder, CancellationToken ct)
+    {
+        var serial = tablet.Serial;
+        Directory.CreateDirectory(folder);
+        var files = new List<string>();
+        await ConnectAsync(serial, ct);
+        try
+        {
+            _log("Status …");
+            var status = await StatusAsync(serial, ct);
+            files.Add(Save(folder, "status.txt", status));
+
+            _log("App-Logs …");
+            var export = await Shell(serial, ct, "am", "broadcast", "-f", BroadcastFlags, "-n", ProvisionComponent, "--ez", "exportLogs", "true");
+            var (ok, remote) = ParseBroadcastResult(export.Output);
+            if (ok && remote.StartsWith('/'))
+            {
+                var pull = await _adb(["-s", serial, "pull", remote, Path.Combine(folder, "app-logs")], ct);
+                if (pull.Ok) files.Add(Path.Combine(folder, "app-logs"));
+                else _log("App-Logs konnten nicht geholt werden: " + LastLine(pull.Output));
+            }
+            else
+            {
+                _log("App-Logs nicht verfügbar: " + remote);
+            }
+
+            _log("Systemprotokoll (logcat) …");
+            var logcat = await Shell(serial, ct, "logcat", "-d", "-v", "time");
+            files.Add(Save(folder, "logcat.txt", logcat.Output));
+
+            _log("Bildschirmfoto …");
+            const string screen = "/sdcard/sipintercom-screen.png";
+            await Shell(serial, ct, "screencap", "-p", screen);
+            var shot = await _adb(["-s", serial, "pull", screen, Path.Combine(folder, "bildschirm.png")], ct);
+            await Shell(serial, ct, "rm", "-f", screen);
+            if (shot.Ok) files.Add(Path.Combine(folder, "bildschirm.png"));
+            return files;
+        }
+        finally
+        {
+            await _adb(["disconnect", serial], CancellationToken.None);
+        }
+    }
+
+    private async Task<string> StatusAsync(string serial, CancellationToken ct)
+    {
+        var result = await Shell(serial, ct, "am", "broadcast", "-f", BroadcastFlags, "-n", ProvisionComponent, "--ez", "status", "true");
+        var (ok, message) = ParseBroadcastResult(result.Output);
+        if (ok) return message;
+
+        // Older app without status: at least the installed version.
+        var package = await Shell(serial, ct, "dumpsys", "package", Package);
+        var version = package.Output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("versionName=", StringComparison.Ordinal));
+        return version == null ? "App nicht installiert" : "Version: " + version["versionName=".Length..] + " (ohne Statusabfrage)";
+    }
+
+    private static string Save(string folder, string name, string text)
+    {
+        var path = Path.Combine(folder, name);
+        File.WriteAllText(path, text, new UTF8Encoding(false));
+        return path;
     }
 
     private async Task ConnectAsync(string serial, CancellationToken ct)

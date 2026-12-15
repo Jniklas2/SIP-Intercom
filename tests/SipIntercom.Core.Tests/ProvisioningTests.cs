@@ -13,6 +13,11 @@ public sealed class ProvisioningTests
         Server = "pbx.local",
         Port = 5070,
         LocalPort = 5080,
+        KeepAliveSeconds = 0,
+        ToneDurationMs = 200,
+        Verbose = true,
+        StartOnBoot = false,
+        UpdateCheckIntervalHours = 12,
         DoorStations = "100 = Haustür\n\n101=Tor",
         DtmfCode = "*9#",
         UpdateSource = "http://intranet/sip/",
@@ -31,6 +36,10 @@ public sealed class ProvisioningTests
         Assert.Equal("pbx.local", config.Sip.Server);
         Assert.Equal(5070, config.Sip.Port);
         Assert.Equal(5080, config.Sip.LocalPort);
+        Assert.Equal(0, config.Sip.KeepAliveSeconds);
+        Assert.Equal(200, config.Door.ToneDurationMs);
+        Assert.True(config.Logging.Verbose);
+        Assert.Equal(12, config.Update.CheckIntervalHours);
         Assert.Equal("201", config.Sip.Username);
         Assert.Equal("geheim", config.Sip.Password);
         Assert.Equal(new[] { "Haustür", "Tor" }, config.DoorStations.Select(s => s.Name));
@@ -40,7 +49,8 @@ public sealed class ProvisioningTests
         Assert.True(policy.IsEnforced("Sip.Password"));
         Assert.True(policy.IsEnforced("Sip.LocalPort"));
         Assert.False(policy.SettingsAllowed);
-        Assert.Equal(true, policy.EnforcedAutostart);
+        Assert.Equal(false, policy.EnforcedAutostart);
+        Assert.True(policy.IsEnforced("Logging.Verbose"));
     }
 
     [Fact]
@@ -112,6 +122,7 @@ public sealed class ProvisioningTests
         var policy = ConfigPolicy.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(broadcast[broadcast.IndexOf("policy") + 1])));
         Assert.True(policy.IsEnforced("Sip.Server"));
         Assert.Equal("4711", broadcast[broadcast.IndexOf("pin") + 1]);
+        Assert.Equal("false", broadcast[broadcast.IndexOf("startOnBoot") + 1]);
         Assert.All(broadcast, arg => Assert.NotEqual("", arg));
     }
 
@@ -151,6 +162,39 @@ public sealed class ProvisioningTests
         Assert.Contains("Connection refused", ex.Message);
     }
 
+    [Fact]
+    public async Task Status_and_diagnostics_are_collected()
+    {
+        var adb = new FakeAdb { BroadcastOutput = "Broadcast completed: result=-1, data=\"Version: 0.4.2\nAnmeldung: Registered\"" };
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+
+        var status = await provisioner.QueryStatusAsync(Profile().Tablets[0], CancellationToken.None);
+        Assert.Equal("Version: 0.4.2\nAnmeldung: Registered", status);
+
+        adb.BroadcastOutput = "Broadcast completed: result=-1, data=\"/storage/emulated/0/Android/data/io.github.jniklas2.sipintercom/files/logs\"";
+        var folder = Path.Combine(Path.GetTempPath(), "sipintercom-diag-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files = await provisioner.CollectDiagnosticsAsync(Profile().Tablets[0], folder, CancellationToken.None);
+            Assert.Contains(files, f => f.EndsWith("logcat.txt"));
+            Assert.Contains(adb.Calls, c => c.Contains("pull") && c.Contains("/storage/emulated/0/Android/data/io.github.jniklas2.sipintercom/files/logs"));
+            Assert.Contains(adb.Calls, c => c.Contains("screencap"));
+            Assert.Equal("disconnect", adb.Calls[^1][0]);
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public async Task Old_app_without_status_reports_its_version()
+    {
+        var adb = new FakeAdb { BroadcastOutput = "Broadcast completed: result=0" };
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+        Assert.Equal("Version: 0.3.3 (ohne Statusabfrage)", await provisioner.QueryStatusAsync(Profile().Tablets[0], CancellationToken.None));
+    }
+
     private sealed class FakeAdb
     {
         public List<IReadOnlyList<string>> Calls { get; } = new();
@@ -177,6 +221,8 @@ public sealed class ProvisioningTests
                     : "Device Policy Manager"),
                 _ when text.Contains("set-device-owner") => new(0, "Success: Device owner set"),
                 _ when text.Contains("broadcast") => new(0, BroadcastOutput),
+                _ when text.Contains("dumpsys package") => new(0, "Packages:\n    versionCode=303\n    versionName=0.3.3\n"),
+                _ when text.Contains("logcat") => new(0, "12-15 15:00:00.000 I/SipIntercom: hallo"),
                 _ => new(0, ""),
             };
             return Task.FromResult(result);

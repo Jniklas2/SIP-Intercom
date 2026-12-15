@@ -20,14 +20,37 @@ public sealed class SetupProfile
     /// <summary>Local SIP port (source port) of the app on the tablet, 0 = any free port.</summary>
     public int LocalPort { get; set; } = 5060;
 
+    /// <summary>Seconds of a registration.</summary>
+    public int RegisterExpirySeconds { get; set; } = 300;
+
+    /// <summary>UDP keep-alive to the PBX in seconds, 0 = off.</summary>
+    public int KeepAliveSeconds { get; set; } = 25;
+
     /// <summary>One "SIP user = Name" per line.</summary>
     public string DoorStations { get; set; } = "";
 
     public string DtmfCode { get; set; } = "0#";
     public DtmfMode DtmfMode { get; set; } = DtmfMode.Rfc2833;
+    public int ToneDurationMs { get; set; } = 160;
+    public int TonePauseMs { get; set; } = 120;
+
+    /// <summary>Sound file on the tablet; empty = the device's ringtone.</summary>
+    public string? RingtoneFile { get; set; }
+
+    /// <summary>Detailed diagnostic log.</summary>
+    public bool Verbose { get; set; }
+
+    /// <summary>Every SIP message in the log.</summary>
+    public bool SipMessages { get; set; }
+
+    /// <summary>Start after the tablet booted.</summary>
+    public bool StartOnBoot { get; set; } = true;
 
     /// <summary>http(s) address of the update folder (with version.json); empty = no automatic updates.</summary>
     public string? UpdateSource { get; set; }
+
+    /// <summary>Hours between two update checks, 0 = only after the start.</summary>
+    public int UpdateCheckIntervalHours { get; set; } = 4;
 
     /// <summary>Admin PIN on the tablets; empty = leave as it is.</summary>
     public string? AdminPin { get; set; }
@@ -102,12 +125,20 @@ public sealed class SetupProfile
         config.Sip.Port = Port;
         config.Sip.Transport = Transport;
         config.Sip.LocalPort = LocalPort;
+        config.Sip.RegisterExpirySeconds = RegisterExpirySeconds;
+        config.Sip.KeepAliveSeconds = KeepAliveSeconds;
         config.Sip.Username = (tablet.Username ?? "").Trim();
         config.Sip.Password = tablet.Password ?? "";
         config.Sip.AuthUsername = string.IsNullOrWhiteSpace(tablet.AuthUsername) ? null : tablet.AuthUsername.Trim();
         config.DoorStations = ParseDoorStations();
         config.Door.DtmfCode = DtmfCode.Trim();
         config.Door.DtmfMode = DtmfMode;
+        config.Door.ToneDurationMs = ToneDurationMs;
+        config.Door.TonePauseMs = TonePauseMs;
+        config.Ui.RingtoneFile = string.IsNullOrWhiteSpace(RingtoneFile) ? null : RingtoneFile.Trim();
+        config.Logging.Verbose = Verbose;
+        config.Logging.SipMessages = SipMessages;
+        config.Update.CheckIntervalHours = UpdateCheckIntervalHours;
         config.Update.Source = string.IsNullOrWhiteSpace(UpdateSource) ? null : UpdateSource.Trim();
         if (config.Update.Source != null &&
             !(Uri.TryCreate(config.Update.Source, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
@@ -115,6 +146,10 @@ public sealed class SetupProfile
             throw new ConfigException("Update-Quelle: auf Android geht nur eine http(s)-Adresse.");
         }
         config.Validate();
+        if (ToneDurationMs is < 40 or > 2000 || TonePauseMs is < 0 or > 2000)
+        {
+            throw new ConfigException("Tondauer (40–2000 ms) bzw. Tonpause (0–2000 ms) außerhalb des Bereichs.");
+        }
         if (!string.IsNullOrWhiteSpace(AdminPin) && (AdminPin.Trim().Length < MinPinLength || !AdminPin.Trim().All(char.IsAsciiDigit)))
         {
             throw new ConfigException($"Die Admin-PIN muss aus mindestens {MinPinLength} Ziffern bestehen.");
@@ -126,14 +161,16 @@ public sealed class SetupProfile
     public static readonly string[] LockedPaths =
     [
         "Sip.Server", "Sip.Port", "Sip.Transport", "Sip.LocalPort", "Sip.Username", "Sip.Password", "Sip.AuthUsername",
-        "DoorStations", "Door.DtmfCode", "Door.DtmfMode", "Update.Source",
+        "Sip.RegisterExpirySeconds", "Sip.KeepAliveSeconds",
+        "DoorStations", "Door.DtmfCode", "Door.DtmfMode", "Door.ToneDurationMs", "Door.TonePauseMs",
+        "Ui.RingtoneFile", "Logging.Verbose", "Logging.SipMessages", "Update.Source", "Update.CheckIntervalHours",
     ];
 
     /// <summary>policy.json for the tablet ("" = no administrator settings).</summary>
     public string BuildPolicy(IntercomConfig config) =>
         !LockValues && !HideSettings
             ? ""
-            : ConfigPolicy.Build(config, LockValues ? LockedPaths : [], LockValues ? true : null, allowSettings: !HideSettings);
+            : ConfigPolicy.Build(config, LockValues ? LockedPaths : [], LockValues ? StartOnBoot : null, allowSettings: !HideSettings);
 }
 
 public sealed class TabletEntry

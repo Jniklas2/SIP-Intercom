@@ -53,11 +53,21 @@ public partial class MainWindow : Window
         Port.Text = p.Port.ToString();
         LocalPort.Text = p.LocalPort.ToString();
         Transport.SelectedIndex = p.Transport == SipTransportKind.Tcp ? 1 : 0;
+        RegisterExpiry.Text = p.RegisterExpirySeconds.ToString();
+        KeepAlive.Text = p.KeepAliveSeconds.ToString();
+        ToneDuration.Text = p.ToneDurationMs.ToString();
+        TonePause.Text = p.TonePauseMs.ToString();
+        UpdateInterval.Text = p.UpdateCheckIntervalHours.ToString();
+        RingtoneFile.Text = p.RingtoneFile ?? "";
+        StartOnBoot.IsChecked = p.StartOnBoot;
+        Verbose.IsChecked = p.Verbose;
+        SipMessages.IsChecked = p.SipMessages;
         DoorStations.Text = p.DoorStations.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
         DtmfCode.Text = p.DtmfCode;
         DtmfMode.SelectedIndex = p.DtmfMode == Core.DtmfMode.Info ? 1 : 0;
         UpdateSource.Text = p.UpdateSource ?? "";
         AdminPin.Password = p.AdminPin ?? "";
+        AdminPinText.Text = p.AdminPin ?? "";
         LockValues.IsChecked = p.LockValues;
         HideSettings.IsChecked = p.HideSettings;
         DeviceOwner.IsChecked = p.DeviceOwner;
@@ -76,19 +86,49 @@ public partial class MainWindow : Window
             ApkPath = string.IsNullOrWhiteSpace(ApkPath.Text) ? null : ApkPath.Text.Trim(),
             Server = Server.Text.Trim(),
             Port = int.TryParse(Port.Text.Trim(), out var port) ? port : 0,
-            LocalPort = int.TryParse(LocalPort.Text.Trim(), out var localPort) ? localPort : -1,
+            LocalPort = Number(LocalPort),
             Transport = Transport.SelectedIndex == 1 ? SipTransportKind.Tcp : SipTransportKind.Udp,
+            RegisterExpirySeconds = Number(RegisterExpiry),
+            KeepAliveSeconds = Number(KeepAlive),
+            ToneDurationMs = Number(ToneDuration),
+            TonePauseMs = Number(TonePause),
+            UpdateCheckIntervalHours = Number(UpdateInterval),
+            RingtoneFile = string.IsNullOrWhiteSpace(RingtoneFile.Text) ? null : RingtoneFile.Text.Trim(),
+            StartOnBoot = StartOnBoot.IsChecked == true,
+            Verbose = Verbose.IsChecked == true,
+            SipMessages = SipMessages.IsChecked == true,
             DoorStations = DoorStations.Text.Replace("\r\n", "\n"),
             DtmfCode = DtmfCode.Text.Trim(),
             DtmfMode = DtmfMode.SelectedIndex == 1 ? Core.DtmfMode.Info : Core.DtmfMode.Rfc2833,
             UpdateSource = string.IsNullOrWhiteSpace(UpdateSource.Text) ? null : UpdateSource.Text.Trim(),
-            AdminPin = string.IsNullOrWhiteSpace(AdminPin.Password) ? null : AdminPin.Password.Trim(),
+            AdminPin = string.IsNullOrWhiteSpace(CurrentPin) ? null : CurrentPin.Trim(),
             LockValues = LockValues.IsChecked == true,
             HideSettings = HideSettings.IsChecked == true,
             DeviceOwner = DeviceOwner.IsChecked == true,
             Kiosk = DeviceOwner.IsChecked == true && Kiosk.IsChecked == true,
             Tablets = _tablets.Where(t => !string.IsNullOrWhiteSpace(t.Address)).Select(t => t.ToEntry()).ToList(),
         };
+    }
+
+    /// <summary>A number field; -1 if it is not a number, so the check reports it.</summary>
+    private static int Number(System.Windows.Controls.TextBox box) => int.TryParse(box.Text.Trim(), out var value) ? value : -1;
+
+    private string CurrentPin => ShowPin.IsChecked == true ? AdminPinText.Text : AdminPin.Password;
+
+    private void OnShowPin(object sender, RoutedEventArgs e)
+    {
+        if (ShowPin.IsChecked == true)
+        {
+            AdminPinText.Text = AdminPin.Password;
+            AdminPinText.Visibility = Visibility.Visible;
+            AdminPin.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            AdminPin.Password = AdminPinText.Text;
+            AdminPin.Visibility = Visibility.Visible;
+            AdminPinText.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void SaveAuto()
@@ -230,6 +270,90 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnStatus(object sender, RoutedEventArgs e) => _ = DiagnoseAsync(collect: false);
+
+    private void OnDiagnostics(object sender, RoutedEventArgs e) => _ = DiagnoseAsync(collect: true);
+
+    /// <summary>Remote diagnosis of the selected tablets (all, if none is selected).</summary>
+    private async Task DiagnoseAsync(bool collect)
+    {
+        Tablets.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true);
+        var rows = Tablets.SelectedItems.OfType<TabletRow>().Where(r => !string.IsNullOrWhiteSpace(r.Address)).ToList();
+        if (rows.Count == 0) rows = _tablets.Where(r => !string.IsNullOrWhiteSpace(r.Address)).ToList();
+        if (rows.Count == 0) return;
+
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SipIntercom-Diagnose",
+            DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
+
+        _run = new CancellationTokenSource();
+        var ct = _run.Token;
+        SetBusy(true);
+        try
+        {
+            _adb ??= await GetAdbAsync(ct);
+            if (_adb == null) return;
+            await _adb.StartServerAsync(ct);
+            var provisioner = new TabletProvisioner(_adb.RunAsync, Write);
+            foreach (var row in rows)
+            {
+                ct.ThrowIfCancellationRequested();
+                Write("");
+                Write($"=== {row.Address} {row.Note} ===");
+                row.Status = collect ? "Logs werden geholt …" : "Abfrage …";
+                try
+                {
+                    if (collect)
+                    {
+                        var folder = Path.Combine(root, row.Address.Replace(':', '_'));
+                        var files = await provisioner.CollectDiagnosticsAsync(row.ToEntry(), folder, ct);
+                        Write($"{files.Count} Dateien in {folder}");
+                        row.Status = "Logs geholt";
+                    }
+                    else
+                    {
+                        var status = await provisioner.QueryStatusAsync(row.ToEntry(), ct);
+                        foreach (var line in status.Split('\n')) Write("  " + line.TrimEnd());
+                        row.Status = StatusSummary(status);
+                    }
+                }
+                catch (ProvisioningException ex)
+                {
+                    row.Status = "Nicht erreichbar";
+                    Write("FEHLER: " + ex.Message);
+                }
+            }
+            if (collect && Directory.Exists(root))
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", root) { UseShellExecute = true });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            Write("Abgebrochen.");
+        }
+        catch (Exception ex)
+        {
+            Write("FEHLER: " + ex.Message);
+        }
+        finally
+        {
+            SetBusy(false);
+            _run.Dispose();
+            _run = null;
+        }
+    }
+
+    /// <summary>Short state for the list: the registration line of the status.</summary>
+    private static string StatusSummary(string status)
+    {
+        foreach (var line in status.Split('\n'))
+        {
+            if (line.StartsWith("Anmeldung: ", StringComparison.Ordinal)) return line["Anmeldung: ".Length..].Trim();
+            if (line.StartsWith("Dienst: läuft nicht", StringComparison.Ordinal)) return "Dienst läuft nicht";
+        }
+        return status.Split('\n')[0].Trim();
+    }
+
     private async Task<Adb?> GetAdbAsync(CancellationToken ct)
     {
         var adb = Adb.Find();
@@ -261,6 +385,8 @@ public partial class MainWindow : Window
     {
         RunSelected.IsEnabled = !busy;
         RunAll.IsEnabled = !busy;
+        StatusButton.IsEnabled = !busy;
+        DiagnosticsButton.IsEnabled = !busy;
         Cancel.IsEnabled = busy;
         SettingsPanel.IsEnabled = !busy;
         Tablets.IsReadOnly = busy;

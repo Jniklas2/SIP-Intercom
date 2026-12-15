@@ -250,6 +250,14 @@ aktualisieren, Geräteeigentümer setzen, „Über anderen Apps einblenden“, M
 Einstellungen, Vorgaben, PIN und Kiosk-Modus übertragen und die App öffnen. Mit *Eingetragene Werte festlegen* sind
 alle Werte am Tablet gesperrt. Das lässt sich jederzeit wiederholen, z. B. nach einem Passwortwechsel.
 
+Das Tool setzt alle Optionen der App: neben Anlage und Tür auch Anmeldedauer, Keep-Alive, DTMF-Tondauer, Klingelton,
+Update-Intervall, Autostart sowie Diagnose-Log und SIP-Mitschnitt. *Anzeigen* neben der Admin-PIN macht sie lesbar.
+
+**Ferndiagnose:** *Status abfragen* zeigt je Tablet Version, Anmeldung an der Anlage, letzten Fehler, Geräteeigentümer,
+Kiosk und Rechte. *Logs holen* legt App-Logs, Systemprotokoll (logcat) und ein Bildschirmfoto nach
+`Dokumente\SipIntercom-Diagnose\<Zeit>\<IP>` und öffnet den Ordner. Beides gilt für die ausgewählten Tablets, sonst für alle.
+Für mehr Details vorher *Diagnose-Log* (und bei Bedarf *Alle SIP-Nachrichten*) einschalten und neu einrichten.
+
 Die Liste wird in `%APPDATA%\SipIntercom\admin-profile.json` gespeichert und lässt sich als Profil exportieren.
 Beides enthält die SIP-Passwörter und die PIN im Klartext, also nur auf dem Admin-PC ablegen.
 

@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="SIP-Intercom Admin – Tablets einrichten"
-        Width="1100" Height="760" MinWidth="900" MinHeight="600"
+        Width="1200" Height="820" MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Icon="app.ico"
         FontFamily="Segoe UI" FontSize="13"
@@ -64,61 +64,92 @@
                     </StackPanel>
                 </GroupBox>
 
-                <GroupBox Header="Telefonanlage und Tür (für alle Tablets)">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0" Style="{StaticResource Label}" Text="Server" />
-                        <TextBox Grid.Row="0" Grid.Column="1" x:Name="Server" />
-
-                        <TextBlock Grid.Row="1" Style="{StaticResource Label}" Text="Port / Transport" />
-                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                <GroupBox Header="Telefonanlage (für alle Tablets)">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Server" Width="120" />
+                            <TextBox x:Name="Server" />
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Port / Transport" Width="120" />
                             <TextBox x:Name="Port" Width="70" />
-                            <ComboBox x:Name="Transport" Width="80" Margin="8,3,0,3">
+                            <ComboBox x:Name="Transport" Width="80" Margin="8,3,0,3" HorizontalAlignment="Left">
                                 <ComboBoxItem Content="UDP" />
                                 <ComboBoxItem Content="TCP" />
                             </ComboBox>
-                        </StackPanel>
-
-                        <TextBlock Grid.Row="2" Style="{StaticResource Label}" Text="Lokaler Port" />
-                        <StackPanel Grid.Row="2" Grid.Column="1">
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Lokaler Port" Width="120" />
                             <TextBox x:Name="LocalPort" Width="70" HorizontalAlignment="Left" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Quell-Port der App auf dem Tablet (Standard 5060, 0 = beliebig). Beim Dnake A416 belegt die eigene Firmware 5070/5071." />
-                        </StackPanel>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}" Text="Quell-Port der App auf dem Tablet (Standard 5060, 0 = beliebig). Beim Dnake A416 belegt die eigene Firmware 5070/5071." />
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Anmeldung (s)" Width="120" />
+                            <TextBox x:Name="RegisterExpiry" Width="70" />
+                            <TextBlock Style="{StaticResource Label}" Text="Keep-Alive (s)" Margin="16,0,10,0" />
+                            <TextBox x:Name="KeepAlive" Width="50" HorizontalAlignment="Left" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}" Text="Gültigkeit der Anmeldung (mind. 60) und UDP-Keep-Alive zur Anlage (0 = aus)." />
+                    </StackPanel>
+                </GroupBox>
 
-                        <TextBlock Grid.Row="3" Style="{StaticResource Label}" Text="Sprechstellen" VerticalAlignment="Top" Margin="0,6,10,0" />
-                        <StackPanel Grid.Row="3" Grid.Column="1">
-                            <TextBox x:Name="DoorStations" AcceptsReturn="True" Height="64" VerticalScrollBarVisibility="Auto" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Optional, je Zeile „SIP-Benutzer = Name“, z. B. „100 = Haustür“." />
-                        </StackPanel>
+                <GroupBox Header="Tür">
+                    <StackPanel>
+                        <TextBlock Text="Sprechstellen" Margin="0,0,0,2" />
+                        <TextBox x:Name="DoorStations" AcceptsReturn="True" Height="60" VerticalScrollBarVisibility="Auto" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Optional, je Zeile „SIP-Benutzer = Name“, z. B. „100 = Haustür“." />
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Türöffner-Code" Width="120" />
+                            <TextBox x:Name="DtmfCode" />
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="DTMF-Verfahren" Width="120" />
+                            <ComboBox x:Name="DtmfMode">
+                                <ComboBoxItem Content="RFC 2833 (RTP-Events)" />
+                                <ComboBoxItem Content="SIP INFO" />
+                            </ComboBox>
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Tondauer (ms)" Width="120" />
+                            <TextBox x:Name="ToneDuration" Width="60" />
+                            <TextBlock Style="{StaticResource Label}" Text="Pause (ms)" Margin="16,0,10,0" />
+                            <TextBox x:Name="TonePause" Width="60" HorizontalAlignment="Left" />
+                        </DockPanel>
+                    </StackPanel>
+                </GroupBox>
 
-                        <TextBlock Grid.Row="4" Style="{StaticResource Label}" Text="Türöffner-Code" />
-                        <TextBox Grid.Row="4" Grid.Column="1" x:Name="DtmfCode" />
-
-                        <TextBlock Grid.Row="5" Style="{StaticResource Label}" Text="DTMF-Verfahren" />
-                        <ComboBox Grid.Row="5" Grid.Column="1" x:Name="DtmfMode">
-                            <ComboBoxItem Content="RFC 2833 (RTP-Events)" />
-                            <ComboBoxItem Content="SIP INFO" />
-                        </ComboBox>
-
-                        <TextBlock Grid.Row="6" Style="{StaticResource Label}" Text="Update-Quelle" />
-                        <TextBox Grid.Row="6" Grid.Column="1" x:Name="UpdateSource" />
-                        <TextBlock Grid.Row="7" Grid.Column="1" Style="{StaticResource Hint}" Text="Optional, http(s)-Adresse des Ordners mit version.json und SipIntercom.apk." />
-                    </Grid>
+                <GroupBox Header="App">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Update-Quelle" Width="120" />
+                            <TextBox x:Name="UpdateSource" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}" Text="Optional, http(s)-Adresse des Ordners mit version.json und SipIntercom.apk." />
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Prüfen alle (h)" Width="120" />
+                            <TextBox x:Name="UpdateInterval" Width="50" HorizontalAlignment="Left" />
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Klingelton" Width="120" />
+                            <TextBox x:Name="RingtoneFile" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Hint}" Text="Optional, Pfad einer Tondatei auf dem Tablet, z. B. /sdcard/Ringtones/gong.mp3; leer = Klingelton des Tablets." />
+                        <CheckBox x:Name="StartOnBoot" Content="Nach dem Einschalten starten" />
+                        <CheckBox x:Name="Verbose" Content="Diagnose-Log (ausführlich: SDP, Codecs, Video)" />
+                        <CheckBox x:Name="SipMessages" Content="Alle SIP-Nachrichten mitschreiben" />
+                    </StackPanel>
                 </GroupBox>
 
                 <GroupBox Header="Absichern">
                     <StackPanel>
                         <DockPanel>
                             <TextBlock Style="{StaticResource Label}" Text="Admin-PIN" />
-                            <PasswordBox x:Name="AdminPin" />
+                            <CheckBox x:Name="ShowPin" DockPanel.Dock="Right" Content="anzeigen" Margin="8,0,0,0"
+                                      VerticalAlignment="Center" Checked="OnShowPin" Unchecked="OnShowPin" />
+                            <Grid>
+                                <PasswordBox x:Name="AdminPin" />
+                                <TextBox x:Name="AdminPinText" Visibility="Collapsed" />
+                            </Grid>
                         </DockPanel>
                         <TextBlock Style="{StaticResource Hint}" Text="Mindestens 4 Ziffern; leer = PIN auf dem Tablet bleibt. Langer Druck auf den Titel öffnet dort die Admin-Einstellungen." />
                         <CheckBox x:Name="LockValues" Content="Eingetragene Werte festlegen (am Tablet nicht änderbar)" />
@@ -157,10 +188,12 @@
                 </DataGrid.Columns>
             </DataGrid>
 
-            <WrapPanel Grid.Row="2" Margin="0,10">
+            <WrapPanel Grid.Row="2" Margin="0,10,0,4">
                 <Button x:Name="RunSelected" Content="Ausgewählte einrichten" Click="OnRunSelected" />
                 <Button x:Name="RunAll" Content="Alle einrichten" Click="OnRunAll" />
                 <Button x:Name="Cancel" Content="Abbrechen" IsEnabled="False" Click="OnCancel" />
+                <Button x:Name="StatusButton" Content="Status abfragen" Margin="24,0,8,0" Click="OnStatus" />
+                <Button x:Name="DiagnosticsButton" Content="Logs holen" Click="OnDiagnostics" />
                 <Button Content="Profil laden …" Margin="24,0,8,0" Click="OnLoadProfile" />
                 <Button Content="Profil speichern unter …" Click="OnSaveProfile" />
             </WrapPanel>
