@@ -1,0 +1,315 @@
+using Android;
+using Android.App;
+using Android.Content;
+using Android.Content.PM;
+using Android.Graphics;
+using Android.Graphics.Drawables;
+using Android.OS;
+using Android.Runtime;
+using Android.Views;
+using Android.Widget;
+using SipIntercom.Core;
+
+namespace SipIntercom.Android;
+
+/// <summary>
+/// The only screen: status while idle, name with Annehmen/Ablehnen while it rings, video with Tür öffnen,
+/// Stumm and Auflegen during a call. Can be set as home screen, so that a wall tablet shows nothing else.
+/// </summary>
+[Activity(
+    Name = "io.github.jniklas2.sipintercom.MainActivity",
+    Label = "@string/app_name",
+    Theme = "@style/AppTheme",
+    MainLauncher = true,
+    Exported = true,
+    LaunchMode = LaunchMode.SingleTask,
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout |
+                           ConfigChanges.KeyboardHidden | ConfigChanges.Keyboard | ConfigChanges.Navigation)]
+[IntentFilter([Intent.ActionMain], Categories = [Intent.CategoryHome, Intent.CategoryDefault])]
+public sealed class MainActivity : Activity, ISurfaceHolderCallback
+{
+    private const int PermissionRequest = 1;
+
+    private View _idlePanel = null!, _ringingPanel = null!, _callPanel = null!;
+    private View _registrationDot = null!;
+    private TextView _registrationText = null!, _lastEventText = null!, _errorText = null!;
+    private TextView _ringingName = null!, _callName = null!, _callStatusText = null!, _noVideoText = null!;
+    private Button _acceptButton = null!, _rejectButton = null!, _muteButton = null!, _doorButton = null!, _hangupButton = null!;
+    private FrameLayout _videoContainer = null!;
+    private SurfaceView _videoView = null!;
+    private bool _setupOpened;
+    private bool _accepting;
+
+    /// <summary>Intent that brings this screen to the front for a call.</summary>
+    public static Intent CallIntent(Context context) =>
+        new Intent(context, typeof(MainActivity))
+            .AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop | ActivityFlags.ReorderToFront);
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+
+        // Show the call above the lock screen and switch the display on.
+        SetShowWhenLocked(true);
+        SetTurnScreenOn(true);
+
+        SetContentView(Resource.Layout.activity_main);
+        _idlePanel = FindViewById(Resource.Id.idle_panel)!;
+        _ringingPanel = FindViewById(Resource.Id.ringing_panel)!;
+        _callPanel = FindViewById(Resource.Id.call_panel)!;
+        _registrationDot = FindViewById(Resource.Id.registration_dot)!;
+        _registrationText = FindViewById<TextView>(Resource.Id.registration_text)!;
+        _lastEventText = FindViewById<TextView>(Resource.Id.last_event_text)!;
+        _errorText = FindViewById<TextView>(Resource.Id.error_text)!;
+        _ringingName = FindViewById<TextView>(Resource.Id.ringing_name)!;
+        _callName = FindViewById<TextView>(Resource.Id.call_name)!;
+        _callStatusText = FindViewById<TextView>(Resource.Id.call_status_text)!;
+        _noVideoText = FindViewById<TextView>(Resource.Id.no_video_text)!;
+        _acceptButton = FindViewById<Button>(Resource.Id.accept_button)!;
+        _rejectButton = FindViewById<Button>(Resource.Id.reject_button)!;
+        _muteButton = FindViewById<Button>(Resource.Id.mute_button)!;
+        _doorButton = FindViewById<Button>(Resource.Id.door_button)!;
+        _hangupButton = FindViewById<Button>(Resource.Id.hangup_button)!;
+        _videoContainer = FindViewById<FrameLayout>(Resource.Id.video_container)!;
+        _videoView = FindViewById<SurfaceView>(Resource.Id.video_view)!;
+
+        _videoView.Holder!.AddCallback(this);
+        _videoContainer.LayoutChange += (_, _) => FitVideo();
+
+        FindViewById(Resource.Id.settings_button)!.Click += (_, _) => OpenSettings();
+        _acceptButton.Click += async (_, _) =>
+        {
+            _accepting = true;
+            Render();
+            await (IntercomService.Instance?.AcceptAsync() ?? Task.FromResult(false));
+            _accepting = false;
+            Render();
+        };
+        _rejectButton.Click += (_, _) => IntercomService.Instance?.Reject();
+        _hangupButton.Click += (_, _) => IntercomService.Instance?.Hangup();
+        _muteButton.Click += (_, _) =>
+        {
+            var service = IntercomService.Instance;
+            service?.SetMuted(!service.Muted);
+        };
+        _doorButton.Click += async (_, _) =>
+        {
+            _doorButton.Enabled = false;
+            try
+            {
+                await (IntercomService.Instance?.OpenDoorAsync() ?? Task.CompletedTask);
+            }
+            finally
+            {
+                _doorButton.Enabled = true;
+            }
+        };
+
+        IntercomService.Start(this);
+        RequestPermissions();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        IntercomService.Changed += OnServiceChanged;
+        Render();
+    }
+
+    protected override void OnPause()
+    {
+        IntercomService.Changed -= OnServiceChanged;
+        base.OnPause();
+    }
+
+    public override void OnBackPressed()
+    {
+        // As home screen there is nothing behind this one; during a call, Back must not hide the call.
+        if (IntercomService.Instance?.CallState is null or CallState.Idle && !IsHomeScreen())
+        {
+            MoveTaskToBack(true);
+        }
+    }
+
+    private bool IsHomeScreen()
+    {
+        var home = new Intent(Intent.ActionMain).AddCategory(Intent.CategoryHome);
+        var info = PackageManager!.ResolveActivity(home, PackageInfoFlags.MatchDefaultOnly);
+        return info?.ActivityInfo?.PackageName == PackageName;
+    }
+
+    private void OnServiceChanged() => RunOnUiThread(Render);
+
+    private void Render()
+    {
+        var service = IntercomService.Instance;
+        var state = service?.CallState ?? CallState.Idle;
+
+        // A ringing or active call keeps the display on.
+        if (state == CallState.Idle)
+        {
+            Window!.ClearFlags(WindowManagerFlags.KeepScreenOn);
+        }
+        else
+        {
+            Window!.AddFlags(WindowManagerFlags.KeepScreenOn);
+        }
+
+        switch (state)
+        {
+            case CallState.Ringing or CallState.Connecting:
+                _ringingName.Text = service!.Caller?.DisplayName ?? "";
+                bool canAnswer = state == CallState.Ringing && !_accepting;
+                _acceptButton.Enabled = canAnswer;
+                _rejectButton.Enabled = canAnswer;
+                _acceptButton.Text = state == CallState.Connecting || _accepting ? "Verbinde …" : "Annehmen";
+                Show(_ringingPanel);
+                break;
+
+            case CallState.InCall:
+                _callName.Text = service!.Caller?.DisplayName ?? "";
+                _callStatusText.Text = service.DoorStatus ?? "";
+                _muteButton.Text = service.Muted ? "Stumm aus" : "Stumm";
+                _muteButton.BackgroundTintList = global::Android.Content.Res.ColorStateList.ValueOf(
+                    service.Muted ? Color.ParseColor("#F9A825") : Color.ParseColor("#455A64"));
+                RenderVideoStatus(service);
+                FitVideo();
+                Show(_callPanel);
+                break;
+
+            default:
+                RenderIdle(service);
+                Show(_idlePanel);
+                break;
+        }
+    }
+
+    private void RenderIdle(IntercomService? service)
+    {
+        var registration = service?.Registration ?? RegistrationState.NotRegistered;
+        var color = registration switch
+        {
+            RegistrationState.Registered => Color.ParseColor("#43A047"),
+            RegistrationState.Registering => Color.ParseColor("#FDD835"),
+            RegistrationState.Failed => Color.ParseColor("#E53935"),
+            _ => Color.ParseColor("#9E9E9E"),
+        };
+        var dot = new GradientDrawable();
+        dot.SetShape(ShapeType.Oval);
+        dot.SetColor(color);
+        _registrationDot.Background = dot;
+        _registrationText.Text = service?.RegistrationText ?? "Startet …";
+        _lastEventText.Text = service?.LastEvent ?? "";
+
+        var error = service?.StartError;
+        _errorText.Text = error ?? "";
+        _errorText.Visibility = string.IsNullOrEmpty(error) ? ViewStates.Gone : ViewStates.Visible;
+
+        // First start: go to the setup by itself, once.
+        if (service is { NeedsSetup: true } && !_setupOpened)
+        {
+            _setupOpened = true;
+            OpenSettings();
+        }
+    }
+
+    private void RenderVideoStatus(IntercomService service)
+    {
+        string? text = !service.VideoAvailable
+            ? "Video nicht verfügbar (kein H.264/VP8-Decoder auf diesem Gerät)"
+            : service.Video switch
+            {
+                VideoStatus.Playing => null,
+                VideoStatus.NotNegotiated => "Kein Video: Die Sprechstelle bzw. FreePBX sendet kein Video (Details im Log).",
+                VideoStatus.NoData => "Kein Video empfangen. Netzwerk und FreePBX-Videoeinstellungen prüfen (Details im Log).",
+                VideoStatus.NotDecodable => "Video kommt an, kann aber nicht angezeigt werden (Details im Log).",
+                _ => "Warte auf Video …",
+            };
+        _noVideoText.Text = text ?? "";
+        _noVideoText.Visibility = text == null ? ViewStates.Gone : ViewStates.Visible;
+    }
+
+    /// <summary>Scales the video surface to the container, keeping the picture's aspect ratio.</summary>
+    private void FitVideo()
+    {
+        var service = IntercomService.Instance;
+        int videoWidth = service?.VideoWidth ?? 0, videoHeight = service?.VideoHeight ?? 0;
+        int width = _videoContainer.Width, height = _videoContainer.Height;
+        if (videoWidth <= 0 || videoHeight <= 0 || width <= 0 || height <= 0) return;
+
+        double scale = Math.Min((double)width / videoWidth, (double)height / videoHeight);
+        int w = (int)(videoWidth * scale), h = (int)(videoHeight * scale);
+        var current = _videoView.LayoutParameters!;
+        if (current.Width == w && current.Height == h) return;
+        _videoView.LayoutParameters = new FrameLayout.LayoutParams(w, h, GravityFlags.Center);
+    }
+
+    private void Show(View panel)
+    {
+        _idlePanel.Visibility = panel == _idlePanel ? ViewStates.Visible : ViewStates.Gone;
+        _ringingPanel.Visibility = panel == _ringingPanel ? ViewStates.Visible : ViewStates.Gone;
+        _callPanel.Visibility = panel == _callPanel ? ViewStates.Visible : ViewStates.Gone;
+    }
+
+    private void OpenSettings()
+    {
+        if (IntercomService.Instance?.CallState is not (null or CallState.Idle))
+        {
+            Toast.MakeText(this, "Während eines Anrufs können die Einstellungen nicht geändert werden.", ToastLength.Long)!.Show();
+            return;
+        }
+        StartActivity(new Intent(this, typeof(SettingsActivity)));
+    }
+
+    private void RequestPermissions()
+    {
+        if (CheckSelfPermission(Manifest.Permission.RecordAudio) != Permission.Granted)
+        {
+            RequestPermissions([Manifest.Permission.RecordAudio], PermissionRequest);
+        }
+        else
+        {
+            AskForBatteryExemption();
+        }
+    }
+
+    public override void OnRequestPermissionsResult(int requestCode, string[] permissions, [GeneratedEnum] Permission[] grantResults)
+    {
+        base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PermissionRequest)
+        {
+            if (grantResults.Length > 0 && grantResults[0] != Permission.Granted)
+            {
+                Toast.MakeText(this, "Ohne Mikrofon hört die Sprechstelle nichts.", ToastLength.Long)!.Show();
+            }
+            AskForBatteryExemption();
+        }
+    }
+
+    /// <summary>Without this, Android may stop the registration in deep sleep and calls get lost.</summary>
+    private void AskForBatteryExemption()
+    {
+        var power = (PowerManager)GetSystemService(PowerService)!;
+        if (power.IsIgnoringBatteryOptimizations(PackageName) || Prefs.AskedBattery(this)) return;
+        Prefs.SetAskedBattery(this);
+        try
+        {
+            var intent = new Intent(global::Android.Provider.Settings.ActionRequestIgnoreBatteryOptimizations,
+                global::Android.Net.Uri.Parse("package:" + PackageName));
+            StartActivity(intent);
+        }
+        catch (ActivityNotFoundException)
+        {
+            // Some devices do not offer this dialog.
+        }
+    }
+
+    public void SurfaceCreated(ISurfaceHolder holder) => VideoSurface.Set(holder.Surface);
+
+    public void SurfaceChanged(ISurfaceHolder holder, [GeneratedEnum] Format format, int width, int height)
+    {
+        if (VideoSurface.Current != holder.Surface) VideoSurface.Set(holder.Surface);
+    }
+
+    public void SurfaceDestroyed(ISurfaceHolder holder) => VideoSurface.Set(null);
+}

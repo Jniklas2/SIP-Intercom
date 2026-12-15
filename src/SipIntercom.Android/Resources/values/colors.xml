@@ -1,0 +1,9 @@
+<resources>
+    <color name="background">#1E2328</color>
+    <color name="text">#ECEFF1</color>
+    <color name="muted">#90A4AE</color>
+    <color name="accept">#2E7D32</color>
+    <color name="reject">#C62828</color>
+    <color name="door">#1565C0</color>
+    <color name="neutral">#455A64</color>
+</resources>

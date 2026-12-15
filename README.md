@@ -178,6 +178,31 @@ Ein in `policy.json` vorgegebenes Passwort steht im Klartext und ist für alle B
 Ist die Einrichtung noch nicht vollständig (z. B. Passwort fehlt), erscheint sie auch bei `AllowSettings: false`.
 Änderungen an den Vorgaben gelten nach einem Neustart des Programms.
 
+## Android (Wandtablet)
+
+Für Innenstationen mit Android 10 oder neuer (getestet wird mit dem Dnake A416) gibt es `SipIntercom.apk` im
+selben Release. Sie hat dieselbe Bedienung: Klingeln mit **Annehmen**/**Ablehnen**, im Gespräch Video mit
+**Tür öffnen**, **Stumm** und **Auflegen**.
+
+1. `SipIntercom.apk` auf das Tablet bringen (USB-Stick, Download im Browser oder `adb install SipIntercom.apk`)
+   und installieren. Dafür muss in den Android-Einstellungen die Installation aus dieser Quelle erlaubt sein.
+2. App starten, Mikrofon erlauben und **Akku-Optimierung ausschalten** (Android fragt beim ersten Start danach).
+   Sonst kann Android die Anmeldung im Ruhezustand beenden und Anrufe gehen verloren.
+3. Die Einrichtung öffnet sich von selbst: SIP-Server, Benutzer, Passwort, optional Namen der Sprechstellen und der Türcode.
+
+Die App bleibt im Hintergrund angemeldet; das zeigt die dauerhafte Benachrichtigung *SIP-Intercom* mit dem
+Anmeldestatus. Beim Klingeln kommt der Anrufbildschirm nach vorne, auch bei gesperrtem oder dunklem Display.
+Nach dem Einschalten des Tablets startet sie von selbst (abschaltbar in den Einstellungen).
+
+**Als Startbildschirm (Kiosk):** Die App kann als Startbildschirm (Launcher) gewählt werden. Dann zeigt das Tablet
+nur noch die Sprechstelle; die Home-Taste führt immer zu ihr zurück. Android fragt beim ersten Druck auf Home,
+welcher Startbildschirm verwendet werden soll, oder unter *Einstellungen → Apps → Standard-Apps → Startbildschirm*.
+
+Das Video dekodiert der Hardware-Decoder des Tablets (H.264 oder VP8), FFmpeg ist nicht nötig. Die Einstellungen
+liegen im Speicher der App (`appsettings.json`, gleiches Format wie unter Windows); das Log zeigt
+`adb logcat -s SipIntercom`. Automatische Updates und Vorgaben des Administrators gibt es unter Android noch nicht:
+ein Update ist einfach die neue APK installieren, die Einstellungen bleiben dabei erhalten.
+
 ## FreePBX einrichten
 
 1. **Extension für das Programm** (z. B. `620`), Typ *PJSIP*:
@@ -266,6 +291,9 @@ Projektaufbau:
 
 - `src/SipIntercom.Core` – SIP-Logik ohne Oberfläche (Registrierung, Anruf, DTMF, Namensermittlung); läuft auch unter Linux
 - `src/SipIntercom.App` – WPF-Oberfläche, Infobereich, Einrichtung, Windows-Audio (NAudio), FFmpeg-Videodekodierung
+- `src/SipIntercom.Android` – Android-App (Vordergrunddienst, Anrufbildschirm, AudioRecord/AudioTrack, MediaCodec-Video);
+  nicht in `SipIntercom.sln`, weil sie den Android-Workload braucht:
+  `dotnet workload install android`, dann `dotnet publish src/SipIntercom.Android -c Release`
 - `tests/SipIntercom.Core.Tests` – Unit-Tests und Ende-zu-Ende-Tests über Loopback (simulierte Sprechstelle)
 
 FFmpeg (8.1, nur die Video-Decoder H.264, H.265, VP8 und VP9, LGPL) wird mit `build/build-ffmpeg.sh` unter Linux
@@ -296,6 +324,10 @@ git push origin v1.0.0
 Alternativ: *Actions → Release → Run workflow* und die Version eingeben. Der Workflow baut FFmpeg (gecacht), testet,
 baut eine eigenständige `SipIntercom.exe` mit eingebettetem FFmpeg und hängt sie zusammen mit der `version.json`
 für die automatischen Updates an das GitHub-Release.
+
+Dazu kommt `SipIntercom.apk`, sofern die Repository-Secrets `ANDROID_KEYSTORE` (Keystore als Base64, Alias
+`sipintercom`) und `ANDROID_KEYSTORE_PASSWORD` gesetzt sind. Android installiert ein Update nur, wenn es mit
+demselben Schlüssel signiert ist: den Keystore deshalb sicher aufbewahren und nie austauschen.
 
 ## Lizenzen
 

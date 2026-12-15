@@ -43,8 +43,78 @@ jobs:
           path: ffmpeg-win64
           if-no-files-found: error
 
+  # Android-App (APK). Signiert mit dem Schlüssel aus den Repository-Secrets ANDROID_KEYSTORE (keystore als Base64)
+  # und ANDROID_KEYSTORE_PASSWORD. Android installiert ein Update nur, wenn es mit demselben Schlüssel signiert ist;
+  # ohne die Secrets wird deshalb keine APK gebaut (das Release kommt dann ohne sie).
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Schlüssel prüfen
+        id: key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::Secret ANDROID_KEYSTORE fehlt, das Release enthält keine APK."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/sipintercom.keystore"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-dotnet@v6
+        if: steps.key.outputs.available == 'true'
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version bestimmen
+        if: steps.key.outputs.available == 'true'
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then v="$INPUT_VERSION"; else v="$REF_NAME"; fi
+          v="$(echo "$v" | xargs)"; v="${v#v}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Android-Workload und -SDK
+        if: steps.key.outputs.available == 'true'
+        run: |
+          dotnet workload install android
+          dotnet build src/SipIntercom.Android -t:InstallAndroidDependencies -f net10.0-android \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+
+      - name: APK bauen
+        if: steps.key.outputs.available == 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          dotnet publish src/SipIntercom.Android -c Release -o publish-android \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" \
+            -p:Version=${{ steps.version.outputs.version }} \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$RUNNER_TEMP/sipintercom.keystore" \
+            -p:AndroidSigningKeyAlias=sipintercom \
+            -p:AndroidSigningStorePass=env:KEYSTORE_PASSWORD \
+            -p:AndroidSigningKeyPass=env:KEYSTORE_PASSWORD
+          mkdir -p apk
+          cp publish-android/*-Signed.apk apk/SipIntercom.apk
+          ls -la apk
+          echo "### SipIntercom.apk: $(du -m apk/SipIntercom.apk | cut -f1) MB" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.key.outputs.available == 'true'
+        with:
+          name: android-apk
+          path: apk/SipIntercom.apk
+          if-no-files-found: error
+
   release:
-    needs: ffmpeg
+    needs: [ffmpeg, android]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -57,6 +127,12 @@ jobs:
         with:
           name: ffmpeg-win64
           path: ffmpeg-win64
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true # keine APK, wenn der Signierschlüssel fehlt
+        with:
+          name: android-apk
+          path: publish-android
 
       - name: Version bestimmen
         id: version
@@ -119,3 +195,4 @@ jobs:
           files: |
             publish/SipIntercom.exe
             publish/version.json
+            publish-android/SipIntercom.apk

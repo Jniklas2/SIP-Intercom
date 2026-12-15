@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+
+        <TextView android:id="@+id/intro_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp" android:textSize="16sp"
+            android:text="Zugangsdaten der Nebenstelle, unter der sich das Tablet an der FreePBX anmeldet." />
+
+        <TextView android:text="SIP-Server (IP oder Hostname)" style="@style/Label" />
+        <EditText android:id="@+id/server" style="@style/Field" android:inputType="textUri" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:text="Port" style="@style/Label" />
+                <EditText android:id="@+id/port" style="@style/Field" android:inputType="number" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+                android:layout_marginStart="16dp">
+                <TextView android:text="Transport" style="@style/Label" />
+                <Spinner android:id="@+id/transport" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView android:text="Benutzer (Extension)" style="@style/Label" />
+        <EditText android:id="@+id/user" style="@style/Field" android:inputType="text" />
+
+        <TextView android:text="Passwort (Secret)" style="@style/Label" />
+        <EditText android:id="@+id/password" style="@style/Field" android:inputType="textPassword" />
+
+        <TextView android:text="Auth-Benutzer (nur wenn abweichend)" style="@style/Label" />
+        <EditText android:id="@+id/auth_user" style="@style/Field" android:inputType="text" />
+
+        <TextView android:text="Lokaler Port (0 = beliebig)" style="@style/Label" />
+        <EditText android:id="@+id/local_port" style="@style/Field" android:inputType="number" />
+
+        <TextView android:text="Namen der Sprechstellen (eine pro Zeile: SIP-Benutzer = Name, leer = Name aus der FreePBX)" style="@style/Label" />
+        <EditText android:id="@+id/stations" style="@style/Field" android:inputType="textMultiLine" android:minLines="2"
+            android:gravity="top" android:hint="621 = Haustür" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:text="Türcode (DTMF)" style="@style/Label" />
+                <EditText android:id="@+id/dtmf_code" style="@style/Field" android:inputType="text" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical"
+                android:layout_marginStart="16dp">
+                <TextView android:text="Verfahren" style="@style/Label" />
+                <Spinner android:id="@+id/dtmf_mode" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <CheckBox android:id="@+id/start_on_boot" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="Nach dem Einschalten des Geräts automatisch starten" />
+        <CheckBox android:id="@+id/verbose" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Ausführliches Log (zur Fehlersuche)" />
+
+        <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:textColor="#EF5350" android:visibility="gone" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+            android:layout_marginTop="16dp" android:gravity="end">
+            <Button android:id="@+id/cancel" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Abbrechen" android:textAllCaps="false" />
+            <Button android:id="@+id/save" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp" android:text="Speichern" android:textAllCaps="false" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/info" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:textSize="12sp" android:alpha="0.6" />
+    </LinearLayout>
+</ScrollView>

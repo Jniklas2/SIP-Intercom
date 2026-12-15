@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Android-App für Wandtablets (Zielgerät: Dnake A416, Android 10 / API 29).
+    Nicht Teil von SipIntercom.sln, weil der Windows-Build sonst den Android-Workload bräuchte.
+    Bauen: dotnet publish src/SipIntercom.Android -c Release  (braucht: dotnet workload install android)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SipIntercom.Android</RootNamespace>
+    <AssemblyName>SipIntercom</AssemblyName>
+    <ApplicationId>io.github.jniklas2.sipintercom</ApplicationId>
+    <ApplicationTitle>SIP-Intercom</ApplicationTitle>
+    <Version>0.0.0</Version>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <!-- versionCode aus der Version: 1.2.3 -> 10203, damit Android neuere APKs als Update akzeptiert. -->
+    <_VersionCore>$([System.Text.RegularExpressions.Regex]::Match('$(Version)', '^\d+\.\d+\.\d+').Value)</_VersionCore>
+    <ApplicationVersion Condition="'$(_VersionCore)' != ''">$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(_VersionCore)').Major), 10000)), $([MSBuild]::Multiply($([System.Version]::Parse('$(_VersionCore)').Minor), 100)))), $([System.Version]::Parse('$(_VersionCore)').Build)))</ApplicationVersion>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == '' Or '$(ApplicationVersion)' == '0'">1</ApplicationVersion>
+    <!-- 32 und 64 Bit: viele Wandtablets laufen mit 32-Bit-Android, auch wenn der Prozessor 64 Bit kann. -->
+    <RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <!-- SIPSorcery und die Konfiguration (System.Text.Json, ConfigPolicy) arbeiten mit Reflection: nicht wegtrimmen. -->
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- targetSdkVersion 29 im Manifest ist gewollt (siehe dort). -->
+    <NoWarn>$(NoWarn);XA4211;XA1006</NoWarn>
+  </PropertyGroup>
+
+  <!-- Signieren im Release-Workflow: -p:AndroidKeyStore=true -p:AndroidSigningKeyStore=... (siehe release.yml). -->
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="SipIntercom.Core" RootMode="All" />
+    <TrimmerRootAssembly Include="SIPSorcery" RootMode="All" />
+    <TrimmerRootAssembly Include="SIPSorceryMedia.Abstractions" RootMode="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SipIntercom.Core\SipIntercom.Core.csproj" />
+  </ItemGroup>
+
+</Project>

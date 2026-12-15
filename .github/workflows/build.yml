@@ -27,3 +27,22 @@ jobs:
 
       - name: Test
         run: dotnet test SipIntercom.sln -c Release --no-build --logger "console;verbosity=normal"
+
+  # Android-App (APK für Wandtablets mit Android 10). Eigener Job, weil sie den Android-Workload braucht.
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Android-Workload und -SDK
+        run: |
+          dotnet workload install android
+          dotnet build src/SipIntercom.Android -t:InstallAndroidDependencies -f net10.0-android \
+            -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+
+      - name: Build
+        run: dotnet build src/SipIntercom.Android -c Release -p:AndroidSdkDirectory="$ANDROID_HOME"

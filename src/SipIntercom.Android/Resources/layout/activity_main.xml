@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/background">
+
+    <!-- Ruhe: Anmeldestatus, letztes Ereignis -->
+    <LinearLayout android:id="@+id/idle_panel"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center" android:padding="32dp">
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/app_name" android:textSize="32sp" android:textColor="@color/text" />
+
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="24dp">
+            <View android:id="@+id/registration_dot" android:layout_width="20dp" android:layout_height="20dp"
+                android:background="@drawable/dot" android:layout_marginEnd="12dp" />
+            <TextView android:id="@+id/registration_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="20sp" android:textColor="@color/text" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/last_event_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:textSize="16sp" android:textColor="@color/muted" />
+
+        <TextView android:id="@+id/error_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:textSize="16sp" android:textColor="#EF9A9A" android:gravity="center"
+            android:visibility="gone" />
+
+        <Button android:id="@+id/settings_button" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="32dp" android:text="Einstellungen" android:textAllCaps="false" />
+    </LinearLayout>
+
+    <!-- Klingeln -->
+    <LinearLayout android:id="@+id/ringing_panel"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="24dp" android:visibility="gone">
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Es klingelt" android:textSize="22sp" android:textColor="@color/muted" android:gravity="center" />
+        <TextView android:id="@+id/ringing_name" android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:gravity="center" android:textSize="44sp" android:textColor="@color/text" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="120dp" android:orientation="horizontal">
+            <Button android:id="@+id/accept_button" android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:layout_margin="8dp" android:text="Annehmen" android:textSize="28sp"
+                android:textAllCaps="false" android:textColor="#FFFFFF" android:backgroundTint="@color/accept" />
+            <Button android:id="@+id/reject_button" android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:layout_margin="8dp" android:text="Ablehnen" android:textSize="28sp"
+                android:textAllCaps="false" android:textColor="#FFFFFF" android:backgroundTint="@color/reject" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Gespräch: Video links, Bedienung rechts -->
+    <LinearLayout android:id="@+id/call_panel"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:visibility="gone">
+
+        <FrameLayout android:id="@+id/video_container" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:background="#000000">
+            <SurfaceView android:id="@+id/video_view" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:layout_gravity="center" />
+            <TextView android:id="@+id/no_video_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:gravity="center" android:padding="24dp"
+                android:textSize="18sp" android:textColor="@color/muted" />
+        </FrameLayout>
+
+        <LinearLayout android:layout_width="260dp" android:layout_height="match_parent"
+            android:orientation="vertical" android:padding="8dp">
+            <TextView android:id="@+id/call_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:padding="8dp" android:textSize="24sp" android:textColor="@color/text" android:maxLines="2" />
+            <TextView android:id="@+id/call_status_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingStart="8dp" android:paddingEnd="8dp" android:textSize="14sp" android:textColor="@color/muted" />
+            <Button android:id="@+id/door_button" style="@style/BigButton" android:text="Tür öffnen"
+                android:backgroundTint="@color/door" />
+            <Button android:id="@+id/mute_button" style="@style/BigButton" android:text="Stumm"
+                android:backgroundTint="@color/neutral" />
+            <Button android:id="@+id/hangup_button" style="@style/BigButton" android:text="Auflegen"
+                android:backgroundTint="@color/reject" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
