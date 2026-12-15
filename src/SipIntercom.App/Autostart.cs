@@ -17,6 +17,16 @@ public static class Autostart
         return key?.GetValue(ValueName) is string;
     }
 
+    /// <summary>True if the start with Windows runs <paramref name="exe"/>.</summary>
+    public static bool PointsTo(string? exe)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+        if (key?.GetValue(ValueName) is not string command || string.IsNullOrEmpty(exe)) return false;
+        var trimmed = command.TrimStart();
+        var registered = trimmed.StartsWith('"') ? trimmed[1..].Split('"')[0] : trimmed.Split(' ')[0];
+        return string.Equals(registered, exe, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <param name="configArgument">Configuration path passed on the command line, or null for the default.</param>
     public static void Set(bool enabled, string? configArgument)
     {

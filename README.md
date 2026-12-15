@@ -14,9 +14,11 @@ Sprechstelle einträgst. Gibt es keinen Namen, wird die Rufnummer angezeigt.
 
 ## Installation
 
-1. Unter [Releases](../../releases) die neueste `SipIntercom.exe` herunterladen und in einen festen Ordner legen,
-   z. B. `C:\Tools\SipIntercom`. Es ist nur diese eine Datei: .NET und FFmpeg (für das Video) sind eingebettet.
-2. `SipIntercom.exe` starten. Beim ersten Start erscheint die **Einrichtung**: SIP-Server, Benutzer (Extension),
+1. Unter [Releases](../../releases) die neueste `SipIntercom.exe` herunterladen. Es ist nur diese eine Datei:
+   .NET und FFmpeg (für das Video) sind eingebettet.
+2. `SipIntercom.exe` starten, egal von wo (z. B. aus *Downloads* oder einer Netzwerkfreigabe). Das Programm kopiert sich
+   beim ersten Start nach `%LOCALAPPDATA%\Programs\SipIntercom` und läuft ab dann von dort; die heruntergeladene Datei
+   kann danach gelöscht werden. Wer das nicht möchte, startet mit `SipIntercom.exe --portable`. Beim ersten Start erscheint die **Einrichtung**: SIP-Server, Benutzer (Extension),
    Passwort, optional Namen der Sprechstellen und der Türcode. Nach dem Speichern meldet sich das Programm an.
    Wenn die Anmeldung klappt, wird der Punkt im Fenster und am Symbol im Infobereich grün.
    Beim ersten Start fragt Windows evtl. nach der Firewall: Zugriff im **privaten** Netzwerk erlauben.
@@ -25,11 +27,26 @@ Sprechstelle einträgst. Gibt es keinen Namen, wird die Rufnummer angezeigt.
 **Autostart:** In der Einrichtung ist „Mit Windows starten“ vorausgewählt (Eintrag unter
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, abschaltbar über *Einstellungen …*). Mit
 „Beim Start nur im Infobereich“ startet das Programm unsichtbar im Infobereich und zeigt das Fenster erst,
-wenn es klingelt. Wird die exe verschoben, einmal *Einstellungen …* öffnen und speichern, damit der Autostart
-auf den neuen Ort zeigt.
+wenn es klingelt. Der Autostart zeigt immer auf die exe, die zuletzt gestartet wurde.
 
-**Update:** Die neue `SipIntercom.exe` einfach über die alte kopieren (vorher über das Symbol im Infobereich beenden).
-Die Einstellungen bleiben erhalten, weil sie nicht neben der exe liegen.
+### Updates
+
+**Von Hand:** Die neue `SipIntercom.exe` herunterladen und starten. Ist sie neuer als die installierte, ersetzt sie
+diese und beendet die laufende ältere Version (nicht während eines Gesprächs). Die Einstellungen bleiben erhalten,
+weil sie nicht neben der exe liegen.
+
+**Automatisch im internen Netz:** Zu jedem Release gehört neben `SipIntercom.exe` eine `version.json`
+(Version und SHA-256-Prüfsumme). Beide Dateien in einen Update-Ordner legen, entweder
+
+- eine Netzwerkfreigabe, z. B. `\\server\freigabe\SipIntercom` (Leserecht für die Benutzer genügt), oder
+- einen internen Webserver, z. B. `http://intranet/sipintercom/` (IIS, nginx, NAS …; Windows-Anmeldung wird mitgeschickt).
+
+Diesen Ort in der Einrichtung unter *Updates* (bzw. `Update.Source` in der `appsettings.json`) eintragen. Das Programm
+schaut eine Minute nach dem Start und danach alle `Update.CheckIntervalHours` Stunden nach. Findet es eine neuere
+Version, lädt es sie, prüft die Prüfsumme und startet neu, sobald weder ein Anruf klingelt noch ein Gespräch läuft.
+Danach kommt kurz der Hinweis „Aktualisiert auf Version …“. Von Hand: Rechtsklick auf das Symbol → *Nach Updates suchen*.
+Es wird nur auf neuere Versionen aktualisiert. Um zurückzugehen, die alte Version unter einer neuen Versionsnummer
+veröffentlichen.
 
 ### Infobereich (Tray)
 
@@ -41,7 +58,7 @@ wie bisher beendet bzw. abgelehnt.
 Am Symbol im Infobereich (der Punkt zeigt den Anmeldestatus):
 
 - **Linksklick:** Fenster öffnen
-- **Rechtsklick:** Öffnen, Einstellungen …, Konfigurationsordner öffnen, Logordner öffnen, **Beenden**
+- **Rechtsklick:** Öffnen, Einstellungen …, Konfigurationsordner öffnen, Logordner öffnen, Nach Updates suchen, **Beenden**
 
 Ein zweiter Start von `SipIntercom.exe` holt nur das Fenster des laufenden Programms nach vorne.
 
@@ -89,6 +106,10 @@ Alternativ kann der Pfad zu einer Konfigurationsdatei als Parameter übergeben w
   "Logging": {
     "Verbose": false,
     "SipMessages": false
+  },
+  "Update": {
+    "Source": "",                  // Update-Ordner oder http(s)-Adresse, leer = keine automatischen Updates
+    "CheckIntervalHours": 4        // Stunden zwischen zwei Prüfungen, 0 = nur nach dem Start
   }
 }
 ```
@@ -212,7 +233,8 @@ git push origin v1.0.0
 ```
 
 Alternativ: *Actions → Release → Run workflow* und die Version eingeben. Der Workflow baut FFmpeg (gecacht), testet,
-baut eine eigenständige `SipIntercom.exe` mit eingebettetem FFmpeg und hängt sie an das GitHub-Release.
+baut eine eigenständige `SipIntercom.exe` mit eingebettetem FFmpeg und hängt sie zusammen mit der `version.json`
+für die automatischen Updates an das GitHub-Release.
 
 ## Lizenzen
 

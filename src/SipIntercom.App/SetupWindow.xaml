@@ -109,6 +109,14 @@
             </Grid>
         </GroupBox>
 
+        <GroupBox Header="Updates (optional)">
+            <StackPanel>
+                <TextBox x:Name="UpdateSourceBox" ToolTip="Ordner oder Webadresse, unter der version.json und SipIntercom.exe liegen" />
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="Ordner im Netzwerk (z. B. \\server\freigabe\SipIntercom) oder http(s)-Adresse mit version.json und SipIntercom.exe. Leer = keine automatischen Updates." />
+            </StackPanel>
+        </GroupBox>
+
         <CheckBox x:Name="AutostartBox" Content="Mit Windows starten (beim Anmelden an Windows)" Margin="2,0,0,6" />
         <CheckBox x:Name="StartMinimizedBox" Content="Beim Start nur im Infobereich (Tray) starten, Fenster erst beim Klingeln" Margin="2,0,0,8" />
 

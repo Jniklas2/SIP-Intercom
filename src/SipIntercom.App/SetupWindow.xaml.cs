@@ -49,6 +49,7 @@ public partial class SetupWindow : Window
         DtmfCodeBox.Text = config.Door.DtmfCode;
         DtmfModeBox.SelectedIndex = config.Door.DtmfMode == DtmfMode.Info ? 1 : 0;
         StartMinimizedBox.IsChecked = config.Ui.StartMinimized;
+        UpdateSourceBox.Text = config.Update.Source ?? "";
         AutostartBox.IsChecked = firstRun || Autostart.IsEnabled();
 
         Loaded += (_, _) => (string.IsNullOrWhiteSpace(ServerBox.Text) ? ServerBox : (Control)UserBox).Focus();
@@ -76,6 +77,7 @@ public partial class SetupWindow : Window
         _config.Door.DtmfCode = DtmfCodeBox.Text.Trim();
         _config.Door.DtmfMode = DtmfModeBox.SelectedIndex == 1 ? DtmfMode.Info : DtmfMode.Rfc2833;
         _config.Ui.StartMinimized = StartMinimizedBox.IsChecked == true;
+        _config.Update.Source = string.IsNullOrWhiteSpace(UpdateSourceBox.Text) ? null : UpdateSourceBox.Text.Trim();
 
         if (string.IsNullOrEmpty(_config.Sip.Password))
         {
@@ -119,5 +121,6 @@ public partial class SetupWindow : Window
         .Replace("Sip.Server fehlt.", "SIP-Server fehlt.")
         .Replace("Sip.Username fehlt.", "Benutzer fehlt.")
         .Replace("Door.DtmfCode", "Türcode")
+        .Replace("Update.Source", "Update-Quelle")
         .Replace("Jeder Eintrag in DoorStations braucht SipUser und Name.", "Jede Sprechstelle braucht SIP-Benutzer und Name.");
 }

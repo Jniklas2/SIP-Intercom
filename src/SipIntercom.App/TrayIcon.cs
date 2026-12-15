@@ -26,6 +26,7 @@ public sealed class TrayIcon : IDisposable
     public event Action? OpenRequested;
     public event Action? SettingsRequested;
     public event Action? ExitRequested;
+    public event Action? UpdateCheckRequested;
 
     public TrayIcon(string configPath, string logDirectory)
     {
@@ -40,6 +41,8 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Konfigurationsordner öffnen", () => OpenFolder(Path.GetDirectoryName(Path.GetFullPath(configPath))!)));
         menu.Items.Add(MenuItem("Logordner öffnen", () => OpenFolder(logDirectory)));
+        menu.Items.Add(MenuItem("Nach Updates suchen", () => UpdateCheckRequested?.Invoke()));
+        menu.Items.Add(new MenuItem { Header = $"Version {Installation.CurrentVersion}", IsEnabled = false });
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Beenden", () => ExitRequested?.Invoke()));
 
