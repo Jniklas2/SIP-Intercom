@@ -31,8 +31,8 @@ wenn es klingelt. Der Autostart zeigt immer auf die exe, die zuletzt gestartet w
 
 ### Updates
 
-**Von Hand:** Die neue `SipIntercom.exe` herunterladen und starten. Ist sie neuer als die installierte, ersetzt sie
-diese und beendet die laufende ältere Version (nicht während eines Gesprächs). Die Einstellungen bleiben erhalten,
+**Von Hand:** Die neue `SipIntercom.exe` herunterladen und starten. Ist sie eine andere Datei und nicht älter als die
+installierte (aus dem Update-Ordner gestartet: auch wenn älter), ersetzt sie diese und beendet die laufende Version (nicht während eines Gesprächs). Die Einstellungen bleiben erhalten,
 weil sie nicht neben der exe liegen.
 
 **Automatisch im internen Netz:** Zu jedem Release gehört neben `SipIntercom.exe` eine `version.json`
@@ -49,8 +49,9 @@ dabei als `\\server\freigabe\…` gespeichert). Das Programm
 schaut eine Minute nach dem Start und danach alle `Update.CheckIntervalHours` Stunden nach. Findet es eine neuere
 Version, lädt es sie, prüft die Prüfsumme und startet neu, sobald weder ein Anruf klingelt noch ein Gespräch läuft.
 Danach kommt kurz der Hinweis „Aktualisiert auf Version …“. Von Hand: Rechtsklick auf das Symbol → *Nach Updates suchen*.
-Es wird nur auf neuere Versionen aktualisiert. Um zurückzugehen, die alte Version unter einer neuen Versionsnummer
-veröffentlichen.
+Maßgeblich ist, was im Update-Ordner liegt: Weicht die Prüfsumme in der `version.json` von der laufenden exe ab,
+wird aktualisiert, auch bei gleicher oder älterer Versionsnummer. Zum Zurückgehen also einfach die ältere exe samt
+ihrer `version.json` in den Ordner legen. Erst die exe kopieren, dann die `version.json`.
 
 ### Infobereich (Tray)
 

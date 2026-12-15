@@ -81,11 +81,22 @@ public sealed class UpdateSource
         return UpdateManifest.Parse(json);
     }
 
-    /// <summary>Returns the manifest if it offers a newer version than <paramref name="current"/>, otherwise null.</summary>
-    public async Task<UpdateManifest?> CheckAsync(AppVersion current, CancellationToken ct = default)
+    /// <summary>
+    /// Returns the manifest if the exe at the source differs from the running one (other SHA-256), otherwise null.
+    /// The folder is authoritative: a rebuild with the same version number, or an older version put back, is
+    /// installed as well.
+    /// </summary>
+    public async Task<UpdateManifest?> CheckAsync(string currentSha256, CancellationToken ct = default)
     {
         var manifest = await ReadManifestAsync(ct).ConfigureAwait(false);
-        return manifest.ParsedVersion > current ? manifest : null;
+        return string.Equals(manifest.Sha256, currentSha256, StringComparison.OrdinalIgnoreCase) ? null : manifest;
+    }
+
+    /// <summary>SHA-256 of a file as lower-case hex, as written to <c>version.json</c>.</summary>
+    public static async Task<string> HashFileAsync(string path, CancellationToken ct = default)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, useAsync: true);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct).ConfigureAwait(false));
     }
 
     /// <summary>

@@ -31,6 +31,12 @@ public static class Installation
     public static AppVersion CurrentVersion { get; } = ReadVersion(
         typeof(Installation).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
 
+    /// <summary>SHA-256 of the running exe, computed once in the background.</summary>
+    public static Task<string> CurrentSha256 => _currentSha256.Value;
+
+    private static readonly Lazy<Task<string>> _currentSha256 = new(() =>
+        Task.Run(() => UpdateSource.HashFileAsync(Environment.ProcessPath ?? throw new IOException("Programmpfad unbekannt."))));
+
     /// <summary>True for the published single exe, false for a local build (dotnet build / run).</summary>
     public static bool IsSingleFile => string.IsNullOrEmpty(typeof(Installation).Assembly.Location);
 
@@ -61,14 +67,19 @@ public static class Installation
         }
 
         var forward = arguments.ToList();
-        if (FindUpdateFolder(Path.GetDirectoryName(self)!, logger) is { } updateFolder)
+        var updateFolder = FindUpdateFolder(Path.GetDirectoryName(self)!, logger);
+        if (updateFolder != null)
         {
             forward.Add(StartupOptions.SourcePrefix + updateFolder);
         }
         try
         {
             var installed = File.Exists(InstalledExe) ? ReadVersion(FileVersionInfo.GetVersionInfo(InstalledExe).ProductVersion) : null;
-            if (installed == null || CurrentVersion > installed)
+            // Replace the installed exe if it is a different file and this one is not older; from the update
+            // folder always, because what lies there is authoritative (also a rebuild or a version put back).
+            bool install = installed == null ||
+                           ((updateFolder != null || !(installed > CurrentVersion)) && !SameFile(self, InstalledExe));
+            if (install)
             {
                 logger.LogInformation("Installing version {Version} to {Path} (installed: {Installed}).",
                     CurrentVersion, InstalledExe, installed?.ToString() ?? "none");
@@ -94,6 +105,10 @@ public static class Installation
             return false;
         }
     }
+
+    private static bool SameFile(string a, string b) =>
+        new FileInfo(a).Length == new FileInfo(b).Length &&
+        UpdateSource.HashFileAsync(a).GetAwaiter().GetResult() == UpdateSource.HashFileAsync(b).GetAwaiter().GetResult();
 
     /// <summary>
     /// Shortcuts to the installed exe on the desktop and in the start menu, created when the program is started

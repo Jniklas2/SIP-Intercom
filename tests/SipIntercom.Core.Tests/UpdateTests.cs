@@ -110,8 +110,11 @@ public sealed class UpdateTests : IDisposable
         File.WriteAllBytes(Path.Combine(share, "SipIntercom.exe"), exe);
 
         var source = new UpdateSource(share);
-        Assert.Null(await source.CheckAsync(AppVersion.Parse("0.4.0")));
-        var offer = await source.CheckAsync(AppVersion.Parse("0.3.1"));
+        var sameExe = await UpdateSource.HashFileAsync(Path.Combine(share, "SipIntercom.exe"));
+        Assert.Null(await source.CheckAsync(sameExe));
+        Assert.Null(await source.CheckAsync(sameExe.ToUpperInvariant()));
+        var offer = await source.CheckAsync(new string('1', 64)); // any other build, even with the same or a higher version
+
         Assert.NotNull(offer);
 
         var target = Path.Combine(_dir, "SipIntercom.exe.new");
@@ -129,7 +132,7 @@ public sealed class UpdateTests : IDisposable
         File.WriteAllBytes(Path.Combine(share, "SipIntercom.exe"), exe);
 
         var source = new UpdateSource(Path.Combine(share, "version.json"));
-        var offer = await source.CheckAsync(AppVersion.Parse("0.3.0"));
+        var offer = await source.CheckAsync(new string('1', 64));
         var target = Path.Combine(_dir, "SipIntercom.exe.new");
         var ex = await Assert.ThrowsAsync<UpdateException>(() => source.DownloadAsync(offer!, target));
         Assert.Contains("Prüfsumme", ex.Message);
@@ -141,7 +144,7 @@ public sealed class UpdateTests : IDisposable
     public async Task Missing_share_gives_readable_error()
     {
         var source = new UpdateSource(Path.Combine(_dir, "gibt-es-nicht"));
-        var ex = await Assert.ThrowsAsync<UpdateException>(() => source.CheckAsync(AppVersion.Parse("0.1.0")));
+        var ex = await Assert.ThrowsAsync<UpdateException>(() => source.CheckAsync(new string('1', 64)));
         Assert.Contains("version.json", ex.Message);
     }
 
@@ -157,7 +160,7 @@ public sealed class UpdateTests : IDisposable
 
         var source = new UpdateSource("http://intranet/sip", handler);
         Assert.Equal("http://intranet/sip/version.json", source.ManifestLocation);
-        var offer = await source.CheckAsync(AppVersion.Parse("0.9.0"));
+        var offer = await source.CheckAsync(new string('1', 64));
         Assert.NotNull(offer);
 
         var target = Path.Combine(_dir, "SipIntercom.exe.new");
@@ -169,7 +172,7 @@ public sealed class UpdateTests : IDisposable
     public async Task Http_error_gives_readable_error()
     {
         var source = new UpdateSource("http://intranet/sip/", new FakeHandler(new Dictionary<string, byte[]>()));
-        var ex = await Assert.ThrowsAsync<UpdateException>(() => source.CheckAsync(AppVersion.Parse("0.1.0")));
+        var ex = await Assert.ThrowsAsync<UpdateException>(() => source.CheckAsync(new string('1', 64)));
         Assert.Contains("http://intranet/sip/version.json", ex.Message);
     }
 

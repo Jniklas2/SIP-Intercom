@@ -72,14 +72,15 @@ public sealed class UpdateService : IDisposable
         try
         {
             var source = new UpdateSource(_settings.Source!);
-            var manifest = await source.CheckAsync(Installation.CurrentVersion, _cts.Token);
+            var manifest = await source.CheckAsync(await Installation.CurrentSha256, _cts.Token);
             if (manifest == null)
             {
-                _logger.LogInformation("No update: version {Version} is current ({Manifest}).", Installation.CurrentVersion, source.ManifestLocation);
+                _logger.LogInformation("No update: the exe at {Manifest} is the running one ({Version}).", source.ManifestLocation, Installation.CurrentVersion);
                 return $"Version {Installation.CurrentVersion} ist aktuell.";
             }
 
-            _logger.LogInformation("Downloading version {Version} from {Manifest}.", manifest.Version, source.ManifestLocation);
+            _logger.LogInformation("Downloading version {Version} (SHA-256 {Hash}) from {Manifest}, running {Current}.",
+                manifest.Version, manifest.Sha256, source.ManifestLocation, Installation.CurrentVersion);
             await source.DownloadAsync(manifest, Installation.PendingExe, _cts.Token);
             if (_disposed)
             {
