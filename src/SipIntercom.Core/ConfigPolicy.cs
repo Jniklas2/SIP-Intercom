@@ -219,6 +219,35 @@ public sealed class ConfigPolicy
         return ToConfig(node);
     }
 
+    /// <summary>
+    /// Policy JSON that enforces the values of <paramref name="config"/> at <paramref name="lockedPaths"/>
+    /// (e.g. <c>"Sip.Server"</c>, <c>"DoorStations"</c>); <paramref name="autostart"/> fixes the autostart if not
+    /// null. Used by the Android admin settings and the admin tool.
+    /// </summary>
+    public static string Build(IntercomConfig config, IEnumerable<string> lockedPaths, bool? autostart, bool allowSettings)
+    {
+        var full = ToNode(config);
+        var enforced = new JsonObject(NodeOptions);
+        foreach (var path in lockedPaths)
+        {
+            if (Find(full, path) is { } value)
+            {
+                Set(enforced, path, value.DeepClone());
+            }
+        }
+        if (autostart is bool on)
+        {
+            enforced[AutostartKey] = on;
+        }
+
+        var root = new JsonObject(NodeOptions)
+        {
+            ["AllowSettings"] = allowSettings,
+            ["Enforced"] = enforced,
+        };
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private static readonly Type RootType = typeof(IntercomConfig);

@@ -233,6 +233,25 @@ schaltet den Kiosk-Modus vorübergehend ab.
 Aufheben lässt sich das nur in den Admin-Einstellungen (*Geräteeigentümer entfernen*) oder durch Zurücksetzen auf
 Werkseinstellungen.
 
+### Tablets übers Netzwerk einrichten (`SipIntercomAdmin.exe`)
+
+Das Admin-Tool aus dem Release richtet beliebig viele Tablets in einem Durchgang ein, ohne sie anzufassen. Dafür muss
+am Tablet adb übers Netzwerk an sein (beim Dnake A416 ab Werk auf Port 5555) und TCP 5555 vom Admin-PC erreichbar sein.
+
+1. `SipIntercomAdmin.exe` starten. Fehlt adb, bietet das Tool an, die Android Platform-Tools von Google zu laden
+   (nach `%LOCALAPPDATA%\SipIntercom\platform-tools`); alternativ `adb.exe` mit `AdbWinApi.dll` neben das Tool legen.
+2. `SipIntercom.apk` auswählen (leer lassen, um nur Einstellungen zu ändern), Server, Port, Sprechstellen, Türcode,
+   Update-Quelle und Admin-PIN eintragen.
+3. Je Tablet IP-Adresse, Nebenstelle und Passwort eintragen und **Alle einrichten** drücken.
+
+Je Tablet: verbinden (beim ersten Mal *USB-Debugging zulassen?* am Tablet bestätigen), App installieren bzw.
+aktualisieren, Geräteeigentümer setzen, „Über anderen Apps einblenden“, Mikrofon und Akku-Ausnahme erteilen,
+Einstellungen, Vorgaben, PIN und Kiosk-Modus übertragen und die App öffnen. Mit *Eingetragene Werte festlegen* sind
+alle Werte am Tablet gesperrt. Das lässt sich jederzeit wiederholen, z. B. nach einem Passwortwechsel.
+
+Die Liste wird in `%APPDATA%\SipIntercom\admin-profile.json` gespeichert und lässt sich als Profil exportieren.
+Beides enthält die SIP-Passwörter und die PIN im Klartext, also nur auf dem Admin-PC ablegen.
+
 ## FreePBX einrichten
 
 1. **Extension für das Programm** (z. B. `620`), Typ *PJSIP*:
@@ -324,6 +343,8 @@ Projektaufbau:
 - `src/SipIntercom.Android` – Android-App (Vordergrunddienst, Anrufbildschirm, AudioRecord/AudioTrack, MediaCodec-Video);
   nicht in `SipIntercom.sln`, weil sie den Android-Workload braucht:
   `dotnet workload install android`, dann `dotnet publish src/SipIntercom.Android -c Release`
+- `src/SipIntercom.Admin` – `SipIntercomAdmin.exe` (WPF), richtet die Android-Tablets per adb ein; der Ablauf
+  selbst steht in `SipIntercom.Core/Provisioning`
 - `tests/SipIntercom.Core.Tests` – Unit-Tests und Ende-zu-Ende-Tests über Loopback (simulierte Sprechstelle)
 
 FFmpeg (8.1, nur die Video-Decoder H.264, H.265, VP8 und VP9, LGPL) wird mit `build/build-ffmpeg.sh` unter Linux
@@ -355,7 +376,8 @@ Alternativ: *Actions → Release → Run workflow* und die Version eingeben. Der
 baut eine eigenständige `SipIntercom.exe` mit eingebettetem FFmpeg und hängt sie zusammen mit der `version.json`
 für die automatischen Updates an das GitHub-Release.
 
-Dazu kommt `SipIntercom.apk`, sofern die Repository-Secrets `ANDROID_KEYSTORE` (Keystore als Base64, Alias
+Dazu kommen `SipIntercomAdmin.exe` (Tablets einrichten) und `SipIntercom.apk`, Letztere nur, wenn die
+Repository-Secrets `ANDROID_KEYSTORE` (Keystore als Base64, Alias
 `sipintercom`) und `ANDROID_KEYSTORE_PASSWORD` gesetzt sind. Android installiert ein Update nur, wenn es mit
 demselben Schlüssel signiert ist: den Keystore deshalb sicher aufbewahren und nie austauschen.
 

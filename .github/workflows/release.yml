@@ -173,6 +173,15 @@ jobs:
           if ($files.Count -ne 1 -or $files[0].Name -ne 'SipIntercom.exe') { throw 'Erwartet wird genau eine SipIntercom.exe im Publish-Ordner.' }
           "### SipIntercom.exe: {0:N1} MB" -f ($files[0].Length / 1MB) >> $env:GITHUB_STEP_SUMMARY
 
+      # Admin-Tool zum Einrichten der Android-Tablets übers Netzwerk (eigener Ordner, nicht Teil der Updates).
+      - name: Publish Admin-Tool
+        run: >
+          dotnet publish src/SipIntercom.Admin/SipIntercom.Admin.csproj
+          -c Release -r win-x64
+          -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.version }}
+          -o publish-admin
+
       # version.json für die automatischen Updates: zusammen mit der exe in den Update-Ordner (Freigabe oder Webserver) legen.
       - name: version.json erzeugen
         shell: pwsh
@@ -203,3 +212,4 @@ jobs:
             publish/SipIntercom.exe
             publish/version.json
             publish/SipIntercom.apk
+            publish-admin/SipIntercomAdmin.exe

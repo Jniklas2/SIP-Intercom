@@ -204,6 +204,32 @@ public sealed class ConfigPolicyTests
         Assert.Equal(6, c.Update.CheckIntervalHours);
     }
 
+    [Fact]
+    public void Build_enforces_only_the_locked_values()
+    {
+        var config = new IntercomConfig();
+        config.Sip.Server = "pbx.local";
+        config.Sip.Port = 5070;
+        config.Sip.Username = "201";
+        config.Door.DtmfCode = "*9#";
+        config.DoorStations.Add(new DoorStationSettings { SipUser = "100", Name = "Haustür" });
+
+        var json = ConfigPolicy.Build(config, new[] { "Sip.Server", "Sip.Port", "DoorStations", "Sip.Missing" }, autostart: true, allowSettings: false);
+        var policy = ConfigPolicy.Parse(json);
+
+        Assert.False(policy.SettingsAllowed);
+        Assert.Equal(true, policy.EnforcedAutostart);
+        Assert.True(policy.IsEnforced("Sip.Server"));
+        Assert.False(policy.IsEnforced("Sip.Username"));
+        Assert.False(policy.IsEnforced("Door.DtmfCode"));
+
+        var c = policy.Apply("""{ "Sip": { "Server": "other", "Username": "202" } }""");
+        Assert.Equal("pbx.local", c.Sip.Server);
+        Assert.Equal(5070, c.Sip.Port);
+        Assert.Equal("202", c.Sip.Username);
+        Assert.Equal("Haustür", Assert.Single(c.DoorStations).Name);
+    }
+
     private sealed class FakeKey : IPolicyKey
     {
         public Dictionary<string, object> Values { get; } = new(StringComparer.OrdinalIgnoreCase);

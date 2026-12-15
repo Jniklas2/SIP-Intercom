@@ -1,7 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Android.Content;
 using Microsoft.Extensions.Logging;
 using SipIntercom.Core;
@@ -18,7 +16,7 @@ public static class AdminPolicy
     private const string PinHashKey = "adminPinHash";
     private const string PinSaltKey = "adminPinSalt";
     private const int PinIterations = 100_000;
-    public const int MinPinLength = 4;
+    public const int MinPinLength = Core.Provisioning.SetupProfile.MinPinLength;
 
     private static int _failedAttempts;
     private static DateTime _lockedUntil;
@@ -45,40 +43,20 @@ public static class AdminPolicy
     /// </summary>
     public static void Save(Context context, IntercomConfig config, IEnumerable<string> lockedPaths, bool? autostart, bool allowSettings)
     {
-        var full = JsonNode.Parse(ConfigStore.ToJson(config), null,
-            new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!.AsObject();
+        SaveJson(context, ConfigPolicy.Build(config, lockedPaths, autostart, allowSettings));
+    }
 
-        var enforced = new JsonObject();
-        foreach (var locked in lockedPaths)
-        {
-            var parts = locked.Split('.');
-            JsonNode? source = full;
-            foreach (var part in parts)
-            {
-                source = source?[part];
-            }
-            if (source == null) continue;
-
-            var target = enforced;
-            foreach (var part in parts[..^1])
-            {
-                target = (target[part] ??= new JsonObject()).AsObject();
-            }
-            target[parts[^1]] = source.DeepClone();
-        }
-        if (autostart is bool value)
-        {
-            enforced[ConfigPolicy.AutostartKey] = value;
-        }
-
-        var root = new JsonObject
-        {
-            ["AllowSettings"] = allowSettings,
-            ["Enforced"] = enforced,
-        };
+    /// <summary>Writes policy.json as given (checked by the caller); empty removes the administrator settings.</summary>
+    public static void SaveJson(Context context, string json)
+    {
         var path = PolicyPath(context);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            File.Delete(path);
+            return;
+        }
         var temp = path + ".tmp";
-        File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+        File.WriteAllText(temp, json, new UTF8Encoding(false));
         File.Move(temp, path, overwrite: true);
     }
 

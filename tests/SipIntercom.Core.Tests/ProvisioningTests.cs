@@ -1,0 +1,182 @@
+using System.Text;
+using SipIntercom.Core;
+using SipIntercom.Core.Provisioning;
+using Xunit;
+
+namespace SipIntercom.Core.Tests;
+
+public sealed class ProvisioningTests
+{
+    private static SetupProfile Profile() => new()
+    {
+        ApkPath = @"C:\Releases\SipIntercom.apk",
+        Server = "pbx.local",
+        Port = 5070,
+        DoorStations = "100 = Haustür\n\n101=Tor",
+        DtmfCode = "*9#",
+        UpdateSource = "http://intranet/sip/",
+        AdminPin = "4711",
+        Tablets = { new TabletEntry { Address = "10.0.5.20", Username = "201", Password = "geheim" } },
+    };
+
+    [Fact]
+    public void Profile_round_trips_and_builds_the_tablet_settings()
+    {
+        var profile = SetupProfile.Parse(Profile().ToJson());
+        var tablet = Assert.Single(profile.Tablets);
+        Assert.Equal("10.0.5.20:5555", tablet.Serial);
+
+        var config = profile.BuildConfig(tablet);
+        Assert.Equal("pbx.local", config.Sip.Server);
+        Assert.Equal(5070, config.Sip.Port);
+        Assert.Equal("201", config.Sip.Username);
+        Assert.Equal("geheim", config.Sip.Password);
+        Assert.Equal(new[] { "Haustür", "Tor" }, config.DoorStations.Select(s => s.Name));
+        Assert.Equal("http://intranet/sip/", config.Update.Source);
+
+        var policy = ConfigPolicy.Parse(profile.BuildPolicy(config));
+        Assert.True(policy.IsEnforced("Sip.Password"));
+        Assert.False(policy.SettingsAllowed);
+        Assert.Equal(true, policy.EnforcedAutostart);
+    }
+
+    [Fact]
+    public void Nothing_locked_and_settings_visible_means_no_policy()
+    {
+        var profile = Profile();
+        profile.LockValues = false;
+        profile.HideSettings = false;
+        Assert.Equal("", profile.BuildPolicy(profile.BuildConfig(profile.Tablets[0])));
+    }
+
+    [Theory]
+    [InlineData("10.0.5.20:5556", "10.0.5.20:5556")]
+    [InlineData(" tablet-1 ", "tablet-1:5555")]
+    public void Serial_adds_the_default_port(string address, string serial) =>
+        Assert.Equal(serial, new TabletEntry { Address = address }.Serial);
+
+    [Theory]
+    [InlineData("12")]
+    [InlineData("12ab")]
+    [InlineData("1234; reboot")]
+    public void Bad_pin_is_refused(string pin)
+    {
+        var profile = Profile();
+        profile.AdminPin = pin;
+        Assert.Throws<ConfigException>(() => profile.BuildConfig(profile.Tablets[0]));
+    }
+
+    [Fact]
+    public void Smb_update_source_is_refused_on_android()
+    {
+        var profile = Profile();
+        profile.UpdateSource = @"\\srv\upd";
+        Assert.Throws<ConfigException>(() => profile.BuildConfig(profile.Tablets[0]));
+    }
+
+    [Theory]
+    [InlineData("Broadcasting: Intent { … }\nBroadcast completed: result=-1, data=\"OK: Einstellungen; Geräteeigentümer\"", true, "OK: Einstellungen; Geräteeigentümer")]
+    [InlineData("Broadcast completed: result=1, data=\"Fehler: Sip.Server fehlt.\"", false, "Fehler: Sip.Server fehlt.")]
+    [InlineData("Broadcast completed: result=0", false, null)]
+    [InlineData("Error: Activity not started", false, null)]
+    public void Broadcast_result_is_read(string output, bool ok, string? message)
+    {
+        var result = TabletProvisioner.ParseBroadcastResult(output);
+        Assert.Equal(ok, result.Ok);
+        if (message != null) Assert.Equal(message, result.Message);
+    }
+
+    [Fact]
+    public async Task Runs_all_steps_and_sends_the_settings()
+    {
+        var adb = new FakeAdb();
+        var log = new List<string>();
+        var provisioner = new TabletProvisioner(adb.Run, log.Add);
+
+        var status = await provisioner.RunAsync(Profile(), Profile().Tablets[0], CancellationToken.None);
+
+        Assert.Equal("Fertig", status);
+        var commands = adb.Calls.Select(c => string.Join(' ', c)).ToList();
+        Assert.Equal("connect 10.0.5.20:5555", commands[0]);
+        Assert.Contains(@"-s 10.0.5.20:5555 install -r C:\Releases\SipIntercom.apk", commands);
+        Assert.Contains("-s 10.0.5.20:5555 shell dpm set-device-owner io.github.jniklas2.sipintercom/.AdminReceiver", commands);
+        Assert.Contains("-s 10.0.5.20:5555 shell appops set io.github.jniklas2.sipintercom SYSTEM_ALERT_WINDOW allow", commands);
+        Assert.Equal("disconnect 10.0.5.20:5555", commands[^1]);
+
+        var broadcast = adb.Calls.Single(c => c.Contains("broadcast")).ToList();
+        var config = IntercomConfig.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(broadcast[broadcast.IndexOf("config") + 1])));
+        Assert.Equal("201", config.Sip.Username);
+        var policy = ConfigPolicy.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(broadcast[broadcast.IndexOf("policy") + 1])));
+        Assert.True(policy.IsEnforced("Sip.Server"));
+        Assert.Equal("4711", broadcast[broadcast.IndexOf("pin") + 1]);
+        Assert.All(broadcast, arg => Assert.NotEqual("", arg));
+    }
+
+    [Fact]
+    public async Task Existing_device_owner_and_newer_app_are_fine()
+    {
+        var adb = new FakeAdb { Owner = true, InstallOutput = "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]" };
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+
+        var status = await provisioner.RunAsync(Profile(), Profile().Tablets[0], CancellationToken.None);
+
+        Assert.Equal("Fertig (neuere App schon installiert)", status);
+        Assert.DoesNotContain(adb.Calls, c => c.Contains("set-device-owner"));
+    }
+
+    [Fact]
+    public async Task Waits_for_the_debugging_prompt_and_disconnects_on_errors()
+    {
+        var adb = new FakeAdb { UnauthorizedCount = 2, BroadcastOutput = "Broadcast completed: result=1, data=\"Fehler: kaputt\"" };
+        var log = new List<string>();
+        var provisioner = new TabletProvisioner(adb.Run, log.Add) { PollInterval = TimeSpan.Zero };
+
+        var ex = await Assert.ThrowsAsync<ProvisioningException>(() => provisioner.RunAsync(Profile(), Profile().Tablets[0], CancellationToken.None));
+
+        Assert.Equal("Fehler: kaputt", ex.Message);
+        Assert.Single(log, l => l.Contains("zulassen"));
+        Assert.Equal("disconnect", adb.Calls[^1][0]);
+    }
+
+    [Fact]
+    public async Task Unreachable_tablet_is_reported()
+    {
+        var adb = new FakeAdb { ConnectOutput = "failed to connect to '10.0.5.20:5555': Connection refused" };
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+
+        var ex = await Assert.ThrowsAsync<ProvisioningException>(() => provisioner.RunAsync(Profile(), Profile().Tablets[0], CancellationToken.None));
+        Assert.Contains("Connection refused", ex.Message);
+    }
+
+    private sealed class FakeAdb
+    {
+        public List<IReadOnlyList<string>> Calls { get; } = new();
+        public bool Owner { get; set; }
+        public int UnauthorizedCount { get; set; }
+        public string ConnectOutput { get; set; } = "connected to 10.0.5.20:5555";
+        public string InstallOutput { get; set; } = "Performing Streamed Install\nSuccess";
+        public string BroadcastOutput { get; set; } = "Broadcast completed: result=-1, data=\"OK: Einstellungen\"";
+
+        public Task<AdbResult> Run(IReadOnlyList<string> args, CancellationToken ct)
+        {
+            Calls.Add(args);
+            var text = string.Join(' ', args);
+            AdbResult result = args[0] switch
+            {
+                "connect" => new(0, ConnectOutput),
+                "disconnect" => new(0, "disconnected"),
+                _ when text.EndsWith("get-state") => UnauthorizedCount-- > 0
+                    ? new(1, "error: device unauthorized.")
+                    : new(0, "device"),
+                _ when text.Contains(" install ") => new(InstallOutput.Contains("Success") ? 0 : 1, InstallOutput),
+                _ when text.Contains("dumpsys device_policy") => new(0, Owner
+                    ? "Device Owner: \n  admin=ComponentInfo{io.github.jniklas2.sipintercom/io.github.jniklas2.sipintercom.AdminReceiver}"
+                    : "Device Policy Manager"),
+                _ when text.Contains("set-device-owner") => new(0, "Success: Device owner set"),
+                _ when text.Contains("broadcast") => new(0, BroadcastOutput),
+                _ => new(0, ""),
+            };
+            return Task.FromResult(result);
+        }
+    }
+}
