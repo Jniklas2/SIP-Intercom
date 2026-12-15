@@ -42,7 +42,10 @@ weil sie nicht neben der exe liegen.
 - einen internen Webserver, z. B. `http://intranet/sipintercom/` (IIS, nginx, NAS …; Windows-Anmeldung wird mitgeschickt).
 
 Diesen Ort in der Einrichtung unter *Updates* (bzw. `Update.Source` in der `appsettings.json`) eintragen
-oder zentral als [Vorgabe des Administrators](#vorgaben-des-administrators) festlegen. Das Programm
+oder zentral als [Vorgabe des Administrators](#vorgaben-des-administrators) festlegen. Am einfachsten: Die
+Benutzer starten die exe beim ersten Mal direkt aus dem Update-Ordner. Liegt dort eine `version.json`, wird dieser
+Ordner automatisch als Update-Quelle übernommen, sofern noch keine eingetragen ist (ein Netzlaufwerk wie `Z:\` wird
+dabei als `\\server\freigabe\…` gespeichert). Das Programm
 schaut eine Minute nach dem Start und danach alle `Update.CheckIntervalHours` Stunden nach. Findet es eine neuere
 Version, lädt es sie, prüft die Prüfsumme und startet neu, sobald weder ein Anruf klingelt noch ein Gespräch läuft.
 Danach kommt kurz der Hinweis „Aktualisiert auf Version …“. Von Hand: Rechtsklick auf das Symbol → *Nach Updates suchen*.

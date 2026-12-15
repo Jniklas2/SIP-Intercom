@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Extensions.Logging;
 using SipIntercom.Core.Updates;
 
@@ -59,6 +61,10 @@ public static class Installation
         }
 
         var forward = arguments.ToList();
+        if (FindUpdateFolder(Path.GetDirectoryName(self)!, logger) is { } updateFolder)
+        {
+            forward.Add(StartupOptions.SourcePrefix + updateFolder);
+        }
         try
         {
             var installed = File.Exists(InstalledExe) ? ReadVersion(FileVersionInfo.GetVersionInfo(InstalledExe).ProductVersion) : null;
@@ -87,6 +93,49 @@ public static class Installation
             return false;
         }
     }
+
+    /// <summary>
+    /// The folder the exe was started from counts as update folder if it holds a <c>version.json</c> (a share
+    /// prepared by the administrator); Downloads, Desktop and the like do not. A mapped network drive is turned
+    /// into its UNC path, so that it still works when the drive is not connected.
+    /// </summary>
+    private static string? FindUpdateFolder(string directory, ILogger logger)
+    {
+        try
+        {
+            if (!File.Exists(Path.Combine(directory, UpdateSource.ManifestName)))
+            {
+                return null;
+            }
+            var folder = ToUncPath(directory);
+            logger.LogInformation("Started from update folder {Folder}.", folder);
+            return folder;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static string ToUncPath(string path)
+    {
+        if (path.Length < 2 || path[1] != ':' || !char.IsAsciiLetter(path[0]))
+        {
+            return path;
+        }
+
+        var drive = path[..2];
+        int length = 512;
+        var remote = new StringBuilder(length);
+        if (WNetGetConnection(drive, remote, ref length) != 0 || remote.Length == 0)
+        {
+            return path; // a local drive
+        }
+        return remote.ToString().TrimEnd('\\') + path[2..];
+    }
+
+    [DllImport("mpr.dll", CharSet = CharSet.Unicode)]
+    private static extern int WNetGetConnection(string localName, StringBuilder remoteName, ref int length);
 
     /// <summary>
     /// Puts <paramref name="newExe"/> in place of the installed exe. A running exe cannot be overwritten on Windows,

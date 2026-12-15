@@ -284,11 +284,16 @@ public partial class App : Application
 
         // Without a file, the administrator settings alone may already be complete.
         var existing = _policy.Apply(userJson);
+        bool sourceAdopted = AdoptUpdateSource(existing);
         if (!ConfigStore.NeedsSetup(existing))
         {
             try
             {
                 existing.Validate();
+                if (sourceAdopted && !SaveConfig(existing))
+                {
+                    return null;
+                }
                 return existing;
             }
             catch (ConfigException ex)
@@ -317,6 +322,23 @@ public partial class App : Application
             ApplyAutostart(setup.AutostartEnabled);
         }
         return _policy.Apply(setup.Result);
+    }
+
+    /// <summary>
+    /// Installed from a folder with a <c>version.json</c>: use it as update source, unless one is already set
+    /// (by the user or as administrator default) or the administrator fixed it.
+    /// </summary>
+    private bool AdoptUpdateSource(IntercomConfig config)
+    {
+        var hint = _options.UpdateSourceHint;
+        if (hint == null || !string.IsNullOrWhiteSpace(config.Update.Source) || _policy.IsEnforced("Update.Source") ||
+            !Core.Updates.UpdateSource.IsValid(hint))
+        {
+            return false;
+        }
+        _logger.LogInformation("Using the folder the program was installed from as update source: {Source}.", hint);
+        config.Update.Source = hint;
+        return true;
     }
 
     /// <summary>If the administrator fixed "Mit Windows starten", set it on every start (e.g. after the exe moved).</summary>

@@ -19,17 +19,25 @@ public sealed class StartupOptions
     /// <summary>Run from where the exe is, without copying it to the program folder.</summary>
     public const string Portable = "--portable";
 
+    /// <summary>
+    /// <c>--source=&lt;folder&gt;</c>: the folder the exe was installed from, if it holds a <c>version.json</c>.
+    /// Becomes the update source if none is set yet.
+    /// </summary>
+    public const string SourcePrefix = "--source=";
+
     public string? ConfigArgument { get; private init; }
     public bool ReplaceRunning { get; private init; }
     public bool WasUpdated { get; private init; }
     public bool StartHidden { get; private init; }
     public bool PortableMode { get; private init; }
+    public string? UpdateSourceHint { get; private init; }
 
     /// <summary>The arguments as given (for handing over to the installed exe).</summary>
     public IReadOnlyList<string> Raw { get; private init; } = [];
 
     public static StartupOptions Parse(IReadOnlyList<string> args)
     {
+        var source = args.FirstOrDefault(a => a.StartsWith(SourcePrefix, StringComparison.OrdinalIgnoreCase));
         var flags = args.Where(a => a.StartsWith("--", StringComparison.Ordinal)).Select(a => a.ToLowerInvariant()).ToHashSet();
         var config = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
         return new StartupOptions
@@ -39,6 +47,7 @@ public sealed class StartupOptions
             WasUpdated = flags.Contains(Updated),
             StartHidden = flags.Contains(Hidden),
             PortableMode = flags.Contains(Portable),
+            UpdateSourceHint = string.IsNullOrWhiteSpace(source?[SourcePrefix.Length..]) ? null : source[SourcePrefix.Length..].Trim(),
             Raw = args.ToArray(),
         };
     }
