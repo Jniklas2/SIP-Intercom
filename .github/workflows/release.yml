@@ -16,6 +16,42 @@ permissions:
   contents: write
 
 jobs:
+  # Version einmal prüfen; alle Build-Jobs laufen danach gleichzeitig, nur "release" wartet auf alle.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - name: Version bestimmen
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then v="$INPUT_VERSION"; else v="$REF_NAME"; fi
+          v="$(echo "$v" | xargs)"; v="${v#v}"
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Ungültige Version '$v' (erwartet z. B. 1.0.0 oder 1.0.0-beta.1)"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if [[ "$v" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test SipIntercom.sln -c Release
+
   # Minimales FFmpeg (nur Video-Decoder, LGPL) für Windows bauen. Das Ergebnis wird gecacht,
   # neu gebaut wird nur, wenn sich build/build-ffmpeg.sh ändert.
   ffmpeg:
@@ -47,6 +83,7 @@ jobs:
   # und ANDROID_KEYSTORE_PASSWORD. Android installiert ein Update nur, wenn es mit demselben Schlüssel signiert ist;
   # ohne die Secrets wird deshalb keine APK gebaut (das Release kommt dann ohne sie).
   android:
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -69,18 +106,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Version bestimmen
-        if: steps.key.outputs.available == 'true'
-        id: version
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_VERSION: ${{ inputs.version }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then v="$INPUT_VERSION"; else v="$REF_NAME"; fi
-          v="$(echo "$v" | xargs)"; v="${v#v}"
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-
       - name: Android-Workload und -SDK
         if: steps.key.outputs.available == 'true'
         run: |
@@ -95,7 +120,7 @@ jobs:
         run: |
           dotnet publish src/SipIntercom.Android -c Release -o publish-android \
             -p:AndroidSdkDirectory="$ANDROID_HOME" \
-            -p:Version=${{ steps.version.outputs.version }} \
+            -p:Version=${{ needs.version.outputs.version }} \
             -p:AndroidKeyStore=true \
             -p:AndroidSigningKeyStore="$RUNNER_TEMP/sipintercom.keystore" \
             -p:AndroidSigningKeyAlias=sipintercom \
@@ -113,8 +138,9 @@ jobs:
           path: apk/SipIntercom.apk
           if-no-files-found: error
 
-  release:
-    needs: [ffmpeg, android]
+  # Eine einzige SipIntercom.exe: .NET, WPF und FFmpeg sind eingebettet (Einstellungen siehe SipIntercom.App.csproj).
+  windows:
+    needs: [version, ffmpeg]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -128,41 +154,13 @@ jobs:
           name: ffmpeg-win64
           path: ffmpeg-win64
 
-      - uses: actions/download-artifact@v8
-        continue-on-error: true # keine APK, wenn der Signierschlüssel fehlt
-        with:
-          name: android-apk
-          path: publish-android
-
-      - name: Version bestimmen
-        id: version
-        shell: pwsh
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_VERSION: ${{ inputs.version }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          $v = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_VERSION } else { $env:REF_NAME }
-          $v = $v.Trim().TrimStart('v')
-          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Ungültige Version '$v' (erwartet z. B. 1.0.0 oder 1.0.0-beta.1)" }
-          "version=$v"                                              >> $env:GITHUB_OUTPUT
-          "tag=v$v"                                                 >> $env:GITHUB_OUTPUT
-          "prerelease=$(if ($v.Contains('-')) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
-
-      - name: Restore
-        run: dotnet restore SipIntercom.sln
-
-      - name: Test
-        run: dotnet test SipIntercom.sln -c Release --no-restore
-
-      # Eine einzige SipIntercom.exe: .NET, WPF und FFmpeg sind eingebettet (Einstellungen siehe SipIntercom.App.csproj).
       - name: Publish
         run: >
           dotnet publish src/SipIntercom.App/SipIntercom.App.csproj
           -c Release -r win-x64
           -p:DebugType=none
           -p:FFmpegDir=${{ github.workspace }}/ffmpeg-win64
-          -p:Version=${{ steps.version.outputs.version }}
+          -p:Version=${{ needs.version.outputs.version }}
           -o publish
 
       - name: Ergebnis prüfen
@@ -173,43 +171,87 @@ jobs:
           if ($files.Count -ne 1 -or $files[0].Name -ne 'SipIntercom.exe') { throw 'Erwartet wird genau eine SipIntercom.exe im Publish-Ordner.' }
           "### SipIntercom.exe: {0:N1} MB" -f ($files[0].Length / 1MB) >> $env:GITHUB_STEP_SUMMARY
 
-      # Admin-Tool zum Einrichten der Android-Tablets übers Netzwerk (eigener Ordner, nicht Teil der Updates).
-      - name: Publish Admin-Tool
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-exe
+          path: publish/SipIntercom.exe
+          if-no-files-found: error
+
+  # Admin-Tool zum Einrichten der Android-Tablets übers Netzwerk (nicht Teil der Updates).
+  # WPF lässt sich dank EnableWindowsTargeting auch unter Linux bauen.
+  admin:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish
         run: >
           dotnet publish src/SipIntercom.Admin/SipIntercom.Admin.csproj
           -c Release -r win-x64
           -p:DebugType=none
-          -p:Version=${{ steps.version.outputs.version }}
+          -p:Version=${{ needs.version.outputs.version }}
           -o publish-admin
 
-      # version.json für die automatischen Updates: zusammen mit der exe in den Update-Ordner (Freigabe oder Webserver) legen.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: admin-exe
+          path: publish-admin/SipIntercomAdmin.exe
+          if-no-files-found: error
+
+  release:
+    needs: [version, test, windows, admin, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-exe
+          path: publish
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: admin-exe
+          path: publish
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true # keine APK, wenn der Signierschlüssel fehlt
+        with:
+          name: android-apk
+          path: publish
+
+      # version.json für die automatischen Updates: zusammen mit exe und APK in den Update-Ordner
+      # (Freigabe oder Webserver) legen. Die Android-App holt sich ihr Update aus demselben Ordner.
       - name: version.json erzeugen
-        shell: pwsh
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          $hash = (Get-FileHash publish/SipIntercom.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          $manifest = [ordered]@{ Version = $env:VERSION; File = 'SipIntercom.exe'; Sha256 = $hash }
-          # Die Android-App holt sich ihr Update aus demselben Ordner.
-          if (Test-Path publish-android/SipIntercom.apk) {
-            Copy-Item publish-android/SipIntercom.apk publish/SipIntercom.apk
-            $manifest.AndroidFile = 'SipIntercom.apk'
-            $manifest.AndroidSha256 = (Get-FileHash publish/SipIntercom.apk -Algorithm SHA256).Hash.ToLowerInvariant()
-          }
-          $json = $manifest | ConvertTo-Json
-          Set-Content -Path publish/version.json -Value $json -Encoding utf8NoBOM
-          Get-Content publish/version.json
+          cd publish
+          ls -la
+          sha() { sha256sum "$1" | cut -d' ' -f1; }
+          if [ -f SipIntercom.apk ]; then
+            jq -n --arg v "$VERSION" --arg h "$(sha SipIntercom.exe)" --arg a "$(sha SipIntercom.apk)" \
+              '{Version: $v, File: "SipIntercom.exe", Sha256: $h, AndroidFile: "SipIntercom.apk", AndroidSha256: $a}' > version.json
+          else
+            jq -n --arg v "$VERSION" --arg h "$(sha SipIntercom.exe)" \
+              '{Version: $v, File: "SipIntercom.exe", Sha256: $h}' > version.json
+          fi
+          cat version.json
 
       - name: GitHub-Release veröffentlichen
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
+          tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: SIP-Intercom ${{ steps.version.outputs.version }}
-          prerelease: ${{ steps.version.outputs.prerelease }}
+          name: SIP-Intercom ${{ needs.version.outputs.version }}
+          prerelease: ${{ needs.version.outputs.prerelease }}
           generate_release_notes: true
+          fail_on_unmatched_files: false
           files: |
             publish/SipIntercom.exe
             publish/version.json
             publish/SipIntercom.apk
-            publish-admin/SipIntercomAdmin.exe
+            publish/SipIntercomAdmin.exe
