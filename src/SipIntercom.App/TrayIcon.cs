@@ -28,6 +28,14 @@ public sealed class TrayIcon : IDisposable
     public event Action? ExitRequested;
     public event Action? UpdateCheckRequested;
 
+    /// <summary>"Nicht stören" chosen in the menu: a duration, null = until switched off, Zero = off.</summary>
+    public event Action<TimeSpan?>? DoNotDisturbRequested;
+
+    private readonly MenuItem _dndMenu;
+    private readonly MenuItem _dndOff;
+    private string _registrationText = "SIP-Intercom";
+    private string? _dndText;
+
     /// <param name="settingsAllowed">False if the administrator hid the settings dialog.</param>
     public TrayIcon(string configPath, string logDirectory, bool settingsAllowed = true)
     {
@@ -42,6 +50,17 @@ public sealed class TrayIcon : IDisposable
         {
             menu.Items.Add(MenuItem("Einstellungen …", () => SettingsRequested?.Invoke()));
         }
+        _dndMenu = new MenuItem { Header = "Nicht stören" };
+        _dndMenu.Items.Add(MenuItem("30 Minuten", () => DoNotDisturbRequested?.Invoke(TimeSpan.FromMinutes(30))));
+        _dndMenu.Items.Add(MenuItem("1 Stunde", () => DoNotDisturbRequested?.Invoke(TimeSpan.FromHours(1))));
+        _dndMenu.Items.Add(MenuItem("2 Stunden", () => DoNotDisturbRequested?.Invoke(TimeSpan.FromHours(2))));
+        _dndMenu.Items.Add(MenuItem("4 Stunden", () => DoNotDisturbRequested?.Invoke(TimeSpan.FromHours(4))));
+        _dndMenu.Items.Add(MenuItem("Bis zum Ausschalten", () => DoNotDisturbRequested?.Invoke(null)));
+        _dndMenu.Items.Add(new Separator());
+        _dndOff = MenuItem("Ausschalten", () => DoNotDisturbRequested?.Invoke(TimeSpan.Zero));
+        _dndOff.IsEnabled = false;
+        _dndMenu.Items.Add(_dndOff);
+        menu.Items.Add(_dndMenu);
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Konfigurationsordner öffnen", () => OpenFolder(Path.GetDirectoryName(Path.GetFullPath(configPath))!)));
         menu.Items.Add(MenuItem("Logordner öffnen", () => OpenFolder(logDirectory)));
@@ -90,8 +109,8 @@ public sealed class TrayIcon : IDisposable
         {
             text += " – " + detail;
         }
-        text = "SIP-Intercom: " + text;
-        _taskbarIcon.ToolTipText = text.Length > 127 ? text[..126] + "…" : text;
+        _registrationText = "SIP-Intercom: " + text;
+        UpdateToolTip();
 
         if (state != _state || _statusIcon == null)
         {
@@ -107,6 +126,22 @@ public sealed class TrayIcon : IDisposable
             _taskbarIcon.Icon = _statusIcon;
             old?.Dispose();
         }
+    }
+
+    /// <summary>Shows the "Nicht stören" state (null = off) in the menu and the tooltip.</summary>
+    public void SetDoNotDisturb(string? text)
+    {
+        _dndText = text;
+        _dndMenu.Header = text == null ? "Nicht stören" : "Nicht stören (" + text.Replace("Nicht stören ", "") + ")";
+        _dndMenu.FontWeight = text == null ? FontWeights.Normal : FontWeights.SemiBold;
+        _dndOff.IsEnabled = text != null;
+        UpdateToolTip();
+    }
+
+    private void UpdateToolTip()
+    {
+        var text = _dndText == null ? _registrationText : _registrationText + "\n" + _dndText;
+        _taskbarIcon.ToolTipText = text.Length > 127 ? text[..126] + "…" : text;
     }
 
     public void ShowInfo(string title, string text) =>

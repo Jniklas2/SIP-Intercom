@@ -81,6 +81,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         _videoContainer.LayoutChange += (_, _) => FitVideo();
 
         FindViewById(Resource.Id.settings_button)!.Click += (_, _) => OpenSettings();
+        FindViewById(Resource.Id.dnd_button)!.Click += (_, _) => ChooseDoNotDisturb();
         FindViewById(Resource.Id.app_title)!.LongClick += (_, _) => OpenAdminSettings();
         _acceptButton.Click += async (_, _) =>
         {
@@ -119,6 +120,9 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         base.OnResume();
         IsInFront = true;
         IntercomService.Changed += OnServiceChanged;
+        IntercomService.Dnd.Changed += OnServiceChanged;
+        _dndTick ??= new DndTick(this);
+        _handler.PostDelayed(_dndTick, 30_000);
         IntercomService.Instance?.OnCallScreenShown();
         if (ApplyKiosk())
         {
@@ -141,6 +145,8 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     {
         IsInFront = false;
         IntercomService.Changed -= OnServiceChanged;
+        IntercomService.Dnd.Changed -= OnServiceChanged;
+        if (_dndTick != null) _handler.RemoveCallbacks(_dndTick);
         base.OnPause();
     }
 
@@ -161,6 +167,40 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     }
 
     private void OnServiceChanged() => RunOnUiThread(Render);
+
+    private readonly Handler _handler = new(Looper.MainLooper!);
+    private DndTick? _dndTick;
+
+    /// <summary>The schedule switches "Nicht stören" on and off by itself: redraw every half minute.</summary>
+    private sealed class DndTick(MainActivity activity) : Java.Lang.Object, Java.Lang.IRunnable
+    {
+        public void Run()
+        {
+            activity.Render();
+            activity._handler.PostDelayed(this, 30_000);
+        }
+    }
+
+    /// <summary>"Nicht stören" by hand: for a while, until switched off, or off.</summary>
+    private void ChooseDoNotDisturb()
+    {
+        var dnd = IntercomService.Dnd;
+        var options = new List<(string Text, Action Apply)>
+        {
+            ("30 Minuten", () => dnd.EnableFor(TimeSpan.FromMinutes(30))),
+            ("1 Stunde", () => dnd.EnableFor(TimeSpan.FromHours(1))),
+            ("2 Stunden", () => dnd.EnableFor(TimeSpan.FromHours(2))),
+            ("4 Stunden", () => dnd.EnableFor(TimeSpan.FromHours(4))),
+            ("Bis zum Ausschalten", dnd.EnableUntilOff),
+        };
+        if (dnd.IsActive) options.Insert(0, ("Ausschalten", dnd.Disable));
+
+        new AlertDialog.Builder(this)
+            .SetTitle(dnd.Describe() ?? "Nicht stören")!
+            .SetItems(options.Select(o => o.Text).ToArray(), (_, e) => options[e.Which].Apply())!
+            .SetNegativeButton("Abbrechen", (_, _) => { })!
+            .Show();
+    }
 
     /// <summary>Pins the app (kiosk mode as device owner) or releases it. True if pinned.</summary>
     private bool ApplyKiosk()
@@ -251,6 +291,12 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         _registrationDot.Background = dot;
         _registrationText.Text = service?.RegistrationText ?? "Startet …";
         _lastEventText.Text = service?.LastEvent ?? "";
+
+        var dnd = IntercomService.Dnd.Describe();
+        var dndText = FindViewById<TextView>(Resource.Id.dnd_text)!;
+        dndText.Text = dnd == null ? "" : dnd + (IntercomService.Dnd.Mode == DoNotDisturbMode.Reject ? " – Anrufe werden abgewiesen" : " – ohne Klingelton");
+        dndText.Visibility = dnd == null ? ViewStates.Gone : ViewStates.Visible;
+        FindViewById<Button>(Resource.Id.dnd_button)!.Text = dnd == null ? "Nicht stören" : "Nicht stören ändern";
 
         // The administrator can hide the settings; the setup of an unconfigured device stays reachable.
         bool settingsAllowed = service == null || service.Policy.SettingsAllowed || service.NeedsSetup;

@@ -143,6 +143,9 @@ public sealed class IntercomPhone : IDisposable
     /// <summary>Registration state changed (state, human readable detail).</summary>
     public event Action<RegistrationState, string?>? RegistrationChanged;
 
+    /// <summary>"Nicht stören"; in mode Reject calls are rejected as busy while it is on.</summary>
+    public DoNotDisturb? DoNotDisturb { get; set; }
+
     /// <summary>A door station is calling.</summary>
     public event Action<CallerInfo>? IncomingCall;
 
@@ -394,6 +397,15 @@ public sealed class IntercomPhone : IDisposable
             if (_state != CallState.Idle || _disposed || _transport == null)
             {
                 _logger.LogInformation("Rejecting call from {Caller} as busy.", caller.DisplayName);
+                var tx = new UASInviteTransaction(_transport, invite, null);
+                var busy = new SIPServerUserAgent(_transport, null, tx, null);
+                busy.Reject(SIPResponseStatusCodesEnum.BusyHere, null);
+                return;
+            }
+
+            if (DoNotDisturb is { IsActive: true, Mode: DoNotDisturbMode.Reject })
+            {
+                _logger.LogInformation("Rejecting call from {Caller}: do not disturb.", caller.DisplayName);
                 var tx = new UASInviteTransaction(_transport, invite, null);
                 var busy = new SIPServerUserAgent(_transport, null, tx, null);
                 busy.Reject(SIPResponseStatusCodesEnum.BusyHere, null);

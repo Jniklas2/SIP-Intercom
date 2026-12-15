@@ -54,6 +54,11 @@
         <TextView android:text="Update-Quelle (http(s)-Adresse des Update-Ordners mit version.json, leer = keine automatischen Updates)" style="@style/Label" />
         <EditText android:id="@+id/update_source" style="@style/Field" android:inputType="textUri" android:hint="http://intranet/sipintercom/" />
 
+        <TextView android:text="Nicht stören nach Zeitplan (z. B. „Mo-Fr 22:00-06:30; Sa-So 00:00-24:00“, leer = keiner)" style="@style/Label" />
+        <EditText android:id="@+id/dnd_schedule" style="@style/Field" android:inputType="text" android:hint="Mo-Fr 22:00-06:30" />
+        <TextView android:text="Bei „Nicht stören“" style="@style/Label" />
+        <Spinner android:id="@+id/dnd_mode" android:layout_width="match_parent" android:layout_height="wrap_content" />
+
         <CheckBox android:id="@+id/start_on_boot" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="16dp" android:text="Nach dem Einschalten des Geräts automatisch starten" />
         <CheckBox android:id="@+id/verbose" android:layout_width="match_parent" android:layout_height="wrap_content"

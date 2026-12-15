@@ -21,6 +21,10 @@ public partial class App : Application
     private Microsoft.Extensions.Logging.ILogger _logger = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     private TrayIcon? _tray;
     private IntercomPhone? _phone;
+
+    /// <summary>"Nicht stören": kept across new settings, ends with the program.</summary>
+    private readonly DoNotDisturb _dnd = new();
+    private System.Windows.Threading.DispatcherTimer? _dndTimer;
     private MainWindow? _window;
     private IntercomConfig? _config;
     /// <summary>The user's own file without administrator settings, so that saving keeps their values.</summary>
@@ -114,6 +118,11 @@ public partial class App : Application
         _tray.SettingsRequested += OpenSettings;
         _tray.ExitRequested += ExitApplication;
         _tray.UpdateCheckRequested += CheckForUpdatesNow;
+        _tray.DoNotDisturbRequested += OnDoNotDisturbRequested;
+        _dnd.Changed += () => Dispatcher.BeginInvoke(ShowDoNotDisturb);
+        _dndTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _dndTimer.Tick += (_, _) => ShowDoNotDisturb();
+        _dndTimer.Start();
 
         StartIntercom(config, showWindow: !config.Ui.StartMinimized && !_options.StartHidden);
         if (_options.WasUpdated)
@@ -121,6 +130,16 @@ public partial class App : Application
             _tray.ShowInfo(Caption, $"Aktualisiert auf Version {Installation.CurrentVersion}.");
         }
     }
+
+    private void OnDoNotDisturbRequested(TimeSpan? duration)
+    {
+        if (duration == TimeSpan.Zero) _dnd.Disable();
+        else if (duration is { } d) _dnd.EnableFor(d);
+        else _dnd.EnableUntilOff();
+        _logger.LogInformation("Do not disturb: {State}.", _dnd.Describe() ?? "off");
+    }
+
+    private void ShowDoNotDisturb() => _tray?.SetDoNotDisturb(_dnd.Describe());
 
     /// <summary>The start with Windows points to the exe that set it; after installing or moving it, follow along.</summary>
     private void RepairAutostart()
@@ -403,7 +422,9 @@ public partial class App : Application
 
         var mediaFactory = new WindowsMediaFactory(config.Audio, _videoAvailable, _loggerFactory!.CreateLogger("Media"));
         var phone = new IntercomPhone(config, mediaFactory, _loggerFactory.CreateLogger("Phone"));
-        var window = new MainWindow(phone, config, _videoAvailable);
+        _dnd.Configure(config.DoNotDisturb);
+        phone.DoNotDisturb = _dnd;
+        var window = new MainWindow(phone, config, _videoAvailable, _dnd);
         window.HiddenToTray += OnHiddenToTray;
         phone.RegistrationChanged += (state, detail) => Dispatcher.BeginInvoke(() =>
         {

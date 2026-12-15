@@ -122,6 +122,12 @@ public static class ConfigStore
         sb.AppendLine("  \"Update\": {");
         L($"    \"Source\": {S(c.Update.Source)},", "leer = keine automatischen Updates");
         L($"    \"CheckIntervalHours\": {c.Update.CheckIntervalHours}", "Stunden zwischen zwei Prüfungen, 0 = nur nach dem Start");
+        sb.AppendLine("  },");
+        sb.AppendLine();
+        sb.AppendLine("  // Nicht stören nach Zeitplan, z. B. \"Mo-Fr 22:00-06:30; Sa-So 00:00-24:00\". Von Hand schaltbar im Menü.");
+        sb.AppendLine("  \"DoNotDisturb\": {");
+        L($"    \"Schedule\": {S(c.DoNotDisturb.Schedule)},", "leer = kein Zeitplan");
+        L($"    \"Mode\": {E(c.DoNotDisturb.Mode)}", "\"silent\" = ohne Ton anzeigen, \"reject\" = als besetzt abweisen");
         sb.AppendLine("  }");
         sb.AppendLine("}");
         return sb.ToString();

@@ -60,6 +60,8 @@ public partial class MainWindow : Window
         UpdateInterval.Text = p.UpdateCheckIntervalHours.ToString();
         RingtoneFile.Text = p.RingtoneFile ?? "";
         StartOnBoot.IsChecked = p.StartOnBoot;
+        DndSchedule.Text = p.DndSchedule ?? "";
+        DndMode.SelectedIndex = p.DndMode == DoNotDisturbMode.Reject ? 1 : 0;
         Verbose.IsChecked = p.Verbose;
         SipMessages.IsChecked = p.SipMessages;
         DoorStations.Text = p.DoorStations.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
@@ -95,6 +97,8 @@ public partial class MainWindow : Window
             UpdateCheckIntervalHours = Number(UpdateInterval),
             RingtoneFile = string.IsNullOrWhiteSpace(RingtoneFile.Text) ? null : RingtoneFile.Text.Trim(),
             StartOnBoot = StartOnBoot.IsChecked == true,
+            DndSchedule = string.IsNullOrWhiteSpace(DndSchedule.Text) ? null : DndSchedule.Text.Trim(),
+            DndMode = DndMode.SelectedIndex == 1 ? DoNotDisturbMode.Reject : DoNotDisturbMode.Silent,
             Verbose = Verbose.IsChecked == true,
             SipMessages = SipMessages.IsChecked == true,
             DoorStations = DoorStations.Text.Replace("\r\n", "\n"),
@@ -453,6 +457,7 @@ public sealed class TabletRow : INotifyPropertyChanged
     public string Username { get; set; } = "";
     public string Password { get; set; } = "";
     public string? AuthUsername { get; set; }
+    public string? DndSchedule { get; set; }
 
     public string Status
     {
@@ -467,11 +472,13 @@ public sealed class TabletRow : INotifyPropertyChanged
     public static TabletRow From(TabletEntry t) => new()
     {
         Address = t.Address, Note = t.Note, Username = t.Username, Password = t.Password, AuthUsername = t.AuthUsername,
+        DndSchedule = t.DndSchedule,
     };
 
     public TabletEntry ToEntry() => new()
     {
         Address = Address.Trim(), Note = Note, Username = Username.Trim(), Password = Password,
         AuthUsername = string.IsNullOrWhiteSpace(AuthUsername) ? null : AuthUsername.Trim(),
+        DndSchedule = string.IsNullOrWhiteSpace(DndSchedule) ? null : DndSchedule.Trim(),
     };
 }

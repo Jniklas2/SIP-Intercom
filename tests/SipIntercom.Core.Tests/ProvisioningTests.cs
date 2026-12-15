@@ -54,6 +54,24 @@ public sealed class ProvisioningTests
     }
 
     [Fact]
+    public void Tablet_schedule_overrides_the_shared_one()
+    {
+        var profile = Profile();
+        profile.DndSchedule = "Mo-Fr 22:00-06:00";
+        profile.DndMode = DoNotDisturbMode.Reject;
+        var shared = profile.BuildConfig(profile.Tablets[0]);
+        Assert.Equal("Mo-Fr 22:00-06:00", shared.DoNotDisturb.Schedule);
+        Assert.Equal(DoNotDisturbMode.Reject, shared.DoNotDisturb.Mode);
+        Assert.True(ConfigPolicy.Parse(profile.BuildPolicy(shared)).IsEnforced("DoNotDisturb.Schedule"));
+
+        profile.Tablets[0].DndSchedule = "täglich 12:00-13:00";
+        Assert.Equal("täglich 12:00-13:00", profile.BuildConfig(profile.Tablets[0]).DoNotDisturb.Schedule);
+
+        profile.Tablets[0].DndSchedule = "abends";
+        Assert.Throws<ConfigException>(() => profile.BuildConfig(profile.Tablets[0]));
+    }
+
+    [Fact]
     public void Nothing_locked_and_settings_visible_means_no_policy()
     {
         var profile = Profile();

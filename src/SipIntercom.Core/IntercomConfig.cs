@@ -26,6 +26,8 @@ public sealed class IntercomConfig
 
     public UpdateSettings Update { get; set; } = new();
 
+    public DoNotDisturbSettings DoNotDisturb { get; set; } = new();
+
     internal static JsonSerializerOptions JsonOptions { get; } = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -97,6 +99,11 @@ public sealed class IntercomConfig
         if (!string.IsNullOrWhiteSpace(Update.Source) && !Updates.UpdateSource.IsValid(Update.Source))
         {
             errors.Add("Update.Source muss ein Ordner (z. B. \\\\server\\freigabe\\SipIntercom) oder eine http(s)-Adresse sein.");
+        }
+
+        if (!QuietSchedule.TryParse(DoNotDisturb.Schedule, out _, out var scheduleError))
+        {
+            errors.Add(scheduleError!);
         }
 
         if (errors.Count > 0)
@@ -217,6 +224,15 @@ public sealed class UpdateSettings
 
     /// <summary>Hours between two checks. 0 = only check once after the start.</summary>
     public int CheckIntervalHours { get; set; } = 4;
+}
+
+public sealed class DoNotDisturbSettings
+{
+    /// <summary>Quiet times, e.g. "Mo-Fr 22:00-06:30; Sa-So 00:00-24:00"; empty = none.</summary>
+    public string? Schedule { get; set; }
+
+    /// <summary>What a call does while it is quiet.</summary>
+    public DoNotDisturbMode Mode { get; set; } = DoNotDisturbMode.Silent;
 }
 
 public sealed class ConfigException : Exception

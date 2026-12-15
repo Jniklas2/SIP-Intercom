@@ -57,6 +57,9 @@ public sealed class IntercomService : Service
 
     public CallState CallState => Phone?.State ?? CallState.Idle;
 
+    /// <summary>"Nicht stören": lives as long as the app's process (until switched off or the tablet restarts).</summary>
+    public static DoNotDisturb Dnd { get; } = new();
+
     public static string ConfigPath(Context context) => Path.Combine(context.FilesDir!.AbsolutePath, ConfigStore.FileName);
 
     public static void Start(Context context) =>
@@ -172,6 +175,8 @@ public sealed class IntercomService : Service
         var media = new AndroidMediaFactory((AudioManager?)GetSystemService(AudioService), VideoAvailable,
             Logging.Factory.CreateLogger("Media"));
         var phone = new IntercomPhone(config, media, Logging.Factory.CreateLogger("Phone"));
+        Dnd.Configure(config.DoNotDisturb);
+        phone.DoNotDisturb = Dnd;
         _ringtone = new RingtonePlayer(this, config.Ui.RingtoneFile, _logger);
 
         phone.RegistrationChanged += (state, detail) => { if (phone == Phone) SetRegistration(state, detail); };
@@ -231,7 +236,14 @@ public sealed class IntercomService : Service
         DoorStatus = null;
         Video = null;
         VideoWidth = VideoHeight = 0;
-        _ringtone?.Start();
+        if (Dnd.IsActive)
+        {
+            _logger.LogInformation("Do not disturb: call shown without ringtone.");
+        }
+        else
+        {
+            _ringtone?.Start();
+        }
         // The app comes to the front by itself if it may ("Über anderen Apps einblenden"); the notification is only
         // the fallback without that permission, because then Android does not let it open from the background.
         if (!MainActivity.IsInFront && !Prefs.CanComeToFront(this))

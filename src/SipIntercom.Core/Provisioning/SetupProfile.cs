@@ -43,6 +43,11 @@ public sealed class SetupProfile
     /// <summary>Every SIP message in the log.</summary>
     public bool SipMessages { get; set; }
 
+    /// <summary>"Nicht stören" schedule for all tablets without their own (see <see cref="TabletEntry.DndSchedule"/>).</summary>
+    public string? DndSchedule { get; set; }
+
+    public DoNotDisturbMode DndMode { get; set; } = DoNotDisturbMode.Silent;
+
     /// <summary>Start after the tablet booted.</summary>
     public bool StartOnBoot { get; set; } = true;
 
@@ -124,6 +129,10 @@ public sealed class SetupProfile
         config.Sip.Username = (tablet.Username ?? "").Trim();
         config.Sip.Password = tablet.Password ?? "";
         config.Sip.AuthUsername = string.IsNullOrWhiteSpace(tablet.AuthUsername) ? null : tablet.AuthUsername.Trim();
+        if (!string.IsNullOrWhiteSpace(tablet.DndSchedule))
+        {
+            config.DoNotDisturb.Schedule = tablet.DndSchedule.Trim();
+        }
         config.Validate();
         if (!string.IsNullOrWhiteSpace(AdminPin) && (AdminPin.Trim().Length < MinPinLength || !AdminPin.Trim().All(char.IsAsciiDigit)))
         {
@@ -152,6 +161,8 @@ public sealed class SetupProfile
         config.Logging.Verbose = Verbose;
         config.Logging.SipMessages = SipMessages;
         config.Update.CheckIntervalHours = UpdateCheckIntervalHours;
+        config.DoNotDisturb.Schedule = string.IsNullOrWhiteSpace(DndSchedule) ? null : DndSchedule.Trim();
+        config.DoNotDisturb.Mode = DndMode;
         config.Update.Source = string.IsNullOrWhiteSpace(UpdateSource) ? null : UpdateSource.Trim();
         if (android && config.Update.Source != null &&
             !(Uri.TryCreate(config.Update.Source, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
@@ -191,6 +202,7 @@ public sealed class SetupProfile
         "Sip.RegisterExpirySeconds", "Sip.KeepAliveSeconds",
         "DoorStations", "Door.DtmfCode", "Door.DtmfMode", "Door.ToneDurationMs", "Door.TonePauseMs",
         "Ui.RingtoneFile", "Logging.Verbose", "Logging.SipMessages", "Update.Source", "Update.CheckIntervalHours",
+        "DoNotDisturb.Schedule", "DoNotDisturb.Mode",
     ];
 
     /// <summary>policy.json for the tablet ("" = no administrator settings).</summary>
@@ -217,6 +229,9 @@ public sealed class TabletEntry
 
     /// <summary>Free text, e.g. the room.</summary>
     public string? Note { get; set; }
+
+    /// <summary>Own "Nicht stören" schedule of this tablet; empty = the shared one.</summary>
+    public string? DndSchedule { get; set; }
 
     /// <summary>adb serial: "host:port".</summary>
     [JsonIgnore]

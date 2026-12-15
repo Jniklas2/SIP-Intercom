@@ -12,14 +12,23 @@ public partial class MainWindow : Window
     private readonly IntercomConfig _config;
     private readonly bool _videoAvailable;
     private readonly Ringtone _ringtone;
+    private readonly DoNotDisturb _dnd;
+    private readonly System.Windows.Threading.DispatcherTimer _dndTimer;
 
     private WriteableBitmap? _videoBitmap;
     private VideoFrame? _pendingFrame;
     private int _renderScheduled;
 
-    public MainWindow(IntercomPhone phone, IntercomConfig config, bool videoAvailable)
+    public MainWindow(IntercomPhone phone, IntercomConfig config, bool videoAvailable, DoNotDisturb dnd)
     {
         InitializeComponent();
+        _dnd = dnd;
+        _dnd.Changed += OnDndChanged;
+        // The schedule switches on and off by itself: refresh the display every half minute.
+        _dndTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _dndTimer.Tick += (_, _) => ShowDnd();
+        _dndTimer.Start();
+        Loaded += (_, _) => ShowDnd();
 
         _phone = phone;
         _config = config;
@@ -60,6 +69,8 @@ public partial class MainWindow : Window
     /// <summary>Really closes the window (exit or new settings).</summary>
     public void CloseForGood()
     {
+        _dndTimer.Stop();
+        _dnd.Changed -= OnDndChanged;
         _allowClose = true;
         Close();
     }
@@ -103,7 +114,24 @@ public partial class MainWindow : Window
         RejectButton.IsEnabled = true;
         SetPanel(RingingPanel);
         BringToFront();
-        _ringtone.Start();
+        if (_dnd.IsActive)
+        {
+            // "Nicht stören" (silent): show the call, but without ringtone.
+            CallStatusText.Text = _dnd.Describe() ?? "";
+        }
+        else
+        {
+            _ringtone.Start();
+        }
+    }
+
+    private void OnDndChanged() => Dispatcher.BeginInvoke(ShowDnd);
+
+    private void ShowDnd()
+    {
+        var text = _dnd.Describe();
+        DndText.Text = text == null ? "" : "🔕 " + text + (_dnd.Mode == DoNotDisturbMode.Reject ? " (Anrufe werden abgewiesen)" : " (ohne Klingelton)");
+        DndText.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ShowCall(CallerInfo caller)

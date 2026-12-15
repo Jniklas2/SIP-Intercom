@@ -280,6 +280,33 @@ public class IntercomPhoneLoopbackTests
     }
 
     [Fact]
+    public async Task Do_not_disturb_rejects_calls_in_reject_mode_only()
+    {
+        using var phone = new IntercomPhone(Config(), new SilenceMediaFactory());
+        var dnd = new DoNotDisturb();
+        dnd.Configure(new DoNotDisturbSettings { Mode = DoNotDisturbMode.Reject });
+        dnd.EnableUntilOff();
+        phone.DoNotDisturb = dnd;
+        var incoming = new TaskCompletionSource<CallerInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        phone.IncomingCall += c => incoming.TrySetResult(c);
+        phone.Start(register: false);
+
+        using (var door = new DoorStation())
+        {
+            Assert.False(await WithTimeout(door.CallAsync(phone.LocalSipPort, "\"Tor\" <sip:623@127.0.0.1>")));
+        }
+        Assert.False(incoming.Task.IsCompleted);
+        Assert.Equal(CallState.Idle, phone.State);
+
+        // Silent: the call rings as usual (the screen leaves out the ringtone).
+        dnd.Configure(new DoNotDisturbSettings { Mode = DoNotDisturbMode.Silent });
+        using var second = new DoorStation();
+        _ = second.CallAsync(phone.LocalSipPort, "\"Tor\" <sip:623@127.0.0.1>");
+        await WithTimeout(incoming.Task);
+        Assert.Equal(CallState.Ringing, phone.State);
+    }
+
+    [Fact]
     public async Task Caller_cancelling_ends_the_ringing()
     {
         using var phone = new IntercomPhone(Config(), new SilenceMediaFactory());
