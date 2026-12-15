@@ -215,7 +215,12 @@ public sealed class IntercomService : Service
         Video = null;
         VideoWidth = VideoHeight = 0;
         _ringtone?.Start();
-        ShowCallNotification(caller);
+        // With the app in front the call screen is enough; the notification is only for the background,
+        // a dark or a locked display.
+        if (!MainActivity.IsInFront)
+        {
+            ShowCallNotification(caller);
+        }
         ShowCallScreen();
         RaiseChanged();
     }
@@ -252,6 +257,15 @@ public sealed class IntercomService : Service
     }
 
     public void Hangup() => Phone?.Hangup();
+
+    /// <summary>The call screen came to the front (e.g. through the notification): the notification is no longer needed.</summary>
+    public void OnCallScreenShown()
+    {
+        if (CallState == CallState.Ringing)
+        {
+            CancelCallNotification();
+        }
+    }
 
     public void SetMuted(bool muted)
     {

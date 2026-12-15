@@ -40,6 +40,9 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     private bool _setupOpened;
     private bool _accepting;
 
+    /// <summary>True while this screen is in front; then it shows the call itself and no notification is needed.</summary>
+    public static bool IsInFront { get; private set; }
+
     /// <summary>Intent that brings this screen to the front for a call.</summary>
     public static Intent CallIntent(Context context) =>
         new Intent(context, typeof(MainActivity))
@@ -112,12 +115,15 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     protected override void OnResume()
     {
         base.OnResume();
+        IsInFront = true;
         IntercomService.Changed += OnServiceChanged;
+        IntercomService.Instance?.OnCallScreenShown();
         Render();
     }
 
     protected override void OnPause()
     {
+        IsInFront = false;
         IntercomService.Changed -= OnServiceChanged;
         base.OnPause();
     }
