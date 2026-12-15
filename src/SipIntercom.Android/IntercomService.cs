@@ -40,6 +40,7 @@ public sealed class IntercomService : Service
 
     public IntercomPhone? Phone { get; private set; }
     public IntercomConfig? Config { get; private set; }
+    public ConfigPolicy Policy { get; private set; } = ConfigPolicy.Empty;
     public bool VideoAvailable { get; private set; }
     public bool NeedsSetup { get; private set; }
     public string? StartError { get; private set; }
@@ -128,10 +129,16 @@ public sealed class IntercomService : Service
         StartError = null;
         var path = ConfigPath(this);
 
+        Policy = AdminPolicy.Load(this, _logger);
+        if (!Policy.IsEmpty)
+        {
+            _logger.LogInformation("Administrator settings active; settings {Allowed}.", Policy.SettingsAllowed ? "allowed" : "locked");
+        }
+
         IntercomConfig config;
         try
         {
-            config = File.Exists(path) ? IntercomConfig.Load(path, validate: false) : new IntercomConfig();
+            config = Policy.Apply(File.Exists(path) ? File.ReadAllText(path) : null);
             if (ConfigStore.NeedsSetup(config))
             {
                 _logger.LogInformation("No configuration yet, waiting for the setup.");

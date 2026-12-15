@@ -200,9 +200,14 @@ Nach dem Einschalten des Tablets startet sie von selbst und öffnet sich (abscha
 nur noch die Sprechstelle; die Home-Taste führt immer zu ihr zurück. Android fragt beim ersten Druck auf Home,
 welcher Startbildschirm verwendet werden soll, oder unter *Einstellungen → Apps → Standard-Apps → Startbildschirm*.
 
+**Vorgaben des Administrators (Android):** Langer Druck auf den Titel *SIP-Intercom* öffnet nach einer Admin-PIN
+die Admin-Einstellungen (beim ersten Mal wird die PIN festgelegt). Dort lässt sich jedes Feld mit *Festlegen* für die
+Benutzer sperren und der Einstellungen-Knopf ganz ausblenden. Gespeichert wird das als `policy.json` im
+App-Speicher, im selben Format wie unter Windows. Nach fünf falschen PINs ist die Eingabe eine Minute gesperrt.
+
 Das Video dekodiert der Hardware-Decoder des Tablets (H.264 oder VP8), FFmpeg ist nicht nötig. Die Einstellungen
 liegen im Speicher der App (`appsettings.json`, gleiches Format wie unter Windows); das Log zeigt
-`adb logcat -s SipIntercom`. Automatische Updates und Vorgaben des Administrators gibt es unter Android noch nicht:
+`adb logcat -s SipIntercom`. Automatische Updates gibt es unter Android noch nicht:
 ein Update ist einfach die neue APK installieren, die Einstellungen bleiben dabei erhalten.
 
 ## FreePBX einrichten

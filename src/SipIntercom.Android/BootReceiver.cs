@@ -15,11 +15,12 @@ public sealed class BootReceiver : BroadcastReceiver
     {
         if (context == null) return;
         bool booted = intent?.Action == Intent.ActionBootCompleted;
-        if (!booted || Prefs.StartOnBoot(context))
+        bool startOnBoot = AdminPolicy.StartOnBoot(context);
+        if (!booted || startOnBoot)
         {
             IntercomService.Start(context);
         }
-        if (booted && Prefs.StartOnBoot(context) && Prefs.CanComeToFront(context))
+        if (booted && startOnBoot && Prefs.CanComeToFront(context))
         {
             try
             {

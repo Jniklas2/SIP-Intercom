@@ -56,6 +56,23 @@
         <CheckBox android:id="@+id/verbose" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="Ausführliches Log (zur Fehlersuche)" />
 
+        <TextView android:id="@+id/policy_hint" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:alpha="0.8" android:visibility="gone"
+            android:text="🔒 Ausgegraute Einstellungen hat der Administrator festgelegt." />
+
+        <!-- Nur im Admin-Modus -->
+        <LinearLayout android:id="@+id/admin_section" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginTop="16dp" android:visibility="gone">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp"
+                android:text="Administrator" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:alpha="0.8"
+                android:text="„Festlegen“ sperrt ein Feld für die Benutzer mit dem eingetragenen Wert." />
+            <CheckBox android:id="@+id/lock_settings" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:text="Einstellungen für Benutzer ganz ausblenden" />
+            <TextView android:text="Neue Admin-PIN (leer = unverändert, mindestens 4 Ziffern)" style="@style/Label" />
+            <EditText android:id="@+id/new_pin" style="@style/Field" android:inputType="numberPassword" />
+        </LinearLayout>
+
         <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="12dp" android:textColor="#EF5350" android:visibility="gone" />
 

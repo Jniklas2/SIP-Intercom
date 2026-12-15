@@ -9,6 +9,8 @@ namespace SipIntercom.Android;
 /// <summary>
 /// Setup and settings: the values of appsettings.json that matter on a wall tablet. Everything else stays as it
 /// is in the file (it lives in the app's storage and is kept when saving).
+/// Fields fixed by the administrator are greyed out. Opened with <see cref="ExtraAdmin"/> (after the admin PIN),
+/// every field gets a "Festlegen" box, and the settings can be hidden from users.
 /// </summary>
 [Activity(Name = "io.github.jniklas2.sipintercom.SettingsActivity", Label = "Einstellungen", Theme = "@style/SettingsTheme",
     Exported = false, WindowSoftInputMode = SoftInput.AdjustResize)]
@@ -17,7 +19,17 @@ public sealed class SettingsActivity : Activity
     private static readonly string[] Transports = ["UDP", "TCP"];
     private static readonly string[] DtmfModes = ["RFC 2833 / 4733 (RTP)", "SIP INFO"];
 
+    public const string ExtraAdmin = "admin";
+
     private IntercomConfig _config = new();
+    /// <summary>The user's own file without administrator settings, so that saving keeps their values.</summary>
+    private IntercomConfig? _userConfig;
+    private ConfigPolicy _policy = ConfigPolicy.Empty;
+    private bool _admin;
+    private readonly Dictionary<string, View> _fields = new();
+    private readonly Dictionary<string, CheckBox> _locks = new();
+    private CheckBox _lockSettings = null!;
+    private EditText _newPin = null!;
     private EditText _server = null!, _port = null!, _user = null!, _password = null!, _authUser = null!, _localPort = null!;
     private EditText _stations = null!, _dtmfCode = null!;
     private Spinner _transport = null!, _dtmfMode = null!;
@@ -46,6 +58,22 @@ public sealed class SettingsActivity : Activity
         _transport.Adapter = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleSpinnerDropDownItem, Transports);
         _dtmfMode.Adapter = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleSpinnerDropDownItem, DtmfModes);
 
+        _lockSettings = FindViewById<CheckBox>(Resource.Id.lock_settings)!;
+        _newPin = FindViewById<EditText>(Resource.Id.new_pin)!;
+        _admin = Intent?.GetBooleanExtra(ExtraAdmin, false) == true;
+
+        _fields["Sip.Server"] = _server;
+        _fields["Sip.Port"] = _port;
+        _fields["Sip.Transport"] = _transport;
+        _fields["Sip.Username"] = _user;
+        _fields["Sip.Password"] = _password;
+        _fields["Sip.AuthUsername"] = _authUser;
+        _fields["Sip.LocalPort"] = _localPort;
+        _fields["DoorStations"] = _stations;
+        _fields["Door.DtmfCode"] = _dtmfCode;
+        _fields["Door.DtmfMode"] = _dtmfMode;
+        _fields[ConfigPolicy.AutostartKey] = _startOnBoot;
+
         FindViewById(Resource.Id.save)!.Click += (_, _) => Save();
         FindViewById(Resource.Id.cancel)!.Click += (_, _) => Finish();
 
@@ -55,11 +83,18 @@ public sealed class SettingsActivity : Activity
     private void Load()
     {
         var path = IntercomService.ConfigPath(this);
+        _policy = AdminPolicy.Load(this);
         try
         {
             if (File.Exists(path))
             {
-                _config = IntercomConfig.Load(path, validate: false);
+                var userJson = File.ReadAllText(path);
+                _userConfig = IntercomConfig.Parse(userJson, validate: false);
+                _config = _policy.Apply(userJson);
+            }
+            else
+            {
+                _config = _policy.Apply((string?)null);
             }
         }
         catch (Exception ex) when (ex is ConfigException or System.Text.Json.JsonException or IOException)
@@ -78,8 +113,40 @@ public sealed class SettingsActivity : Activity
         _stations.Text = string.Join("\n", _config.DoorStations.Select(s => $"{s.SipUser} = {s.Name}"));
         _dtmfCode.Text = _config.Door.DtmfCode;
         _dtmfMode.SetSelection(_config.Door.DtmfMode == DtmfMode.Info ? 1 : 0);
-        _startOnBoot.Checked = Prefs.StartOnBoot(this);
+        _startOnBoot.Checked = _policy.EnforcedAutostart ?? Prefs.StartOnBoot(this);
         _verbose.Checked = _config.Logging.Verbose;
+
+        if (_admin)
+        {
+            Title = "Admin-Einstellungen";
+            FindViewById(Resource.Id.admin_section)!.Visibility = ViewStates.Visible;
+            _lockSettings.Checked = !_policy.SettingsAllowed;
+            foreach (var (path2, field) in _fields)
+            {
+                // A "Festlegen" box right after each field.
+                var box = new CheckBox(this) { Text = "Festlegen", Checked = _policy.IsEnforced(path2) };
+                var parent = (ViewGroup)field.Parent!;
+                parent.AddView(box, parent.IndexOfChild(field) + 1);
+                _locks[path2] = box;
+            }
+        }
+        else
+        {
+            bool anyLocked = false;
+            foreach (var (path2, field) in _fields)
+            {
+                if (_policy.IsEnforced(path2))
+                {
+                    field.Enabled = false;
+                    field.Alpha = 0.5f;
+                    anyLocked = true;
+                }
+            }
+            if (anyLocked)
+            {
+                FindViewById(Resource.Id.policy_hint)!.Visibility = ViewStates.Visible;
+            }
+        }
 
         var version = PackageManager!.GetPackageInfo(PackageName!, 0)!.VersionName;
         FindViewById<TextView>(Resource.Id.info)!.Text =
@@ -126,10 +193,33 @@ public sealed class SettingsActivity : Activity
             return;
         }
 
+        var newPin = (_newPin.Text ?? "").Trim();
+        if (_admin && newPin.Length > 0 && (newPin.Length < AdminPolicy.MinPinLength || !newPin.All(char.IsDigit)))
+        {
+            ShowError($"Die Admin-PIN muss aus mindestens {AdminPolicy.MinPinLength} Ziffern bestehen.");
+            return;
+        }
+
         try
         {
             _config.Validate();
-            ConfigStore.Save(_config, IntercomService.ConfigPath(this));
+            if (_admin)
+            {
+                // The administrator's values become the device's values; the checked ones are fixed.
+                ConfigStore.Save(_config, IntercomService.ConfigPath(this));
+                var locked = _locks.Where(l => l.Value.Checked && l.Key != ConfigPolicy.AutostartKey).Select(l => l.Key).ToList();
+                bool? autostart = _locks[ConfigPolicy.AutostartKey].Checked ? _startOnBoot.Checked : null;
+                AdminPolicy.Save(this, _config, locked, autostart, allowSettings: !_lockSettings.Checked);
+                if (newPin.Length > 0)
+                {
+                    AdminPolicy.SetPin(this, newPin);
+                }
+            }
+            else
+            {
+                // Values fixed by the administrator are not written into the user's file.
+                ConfigStore.Save(_policy.WithoutEnforced(_config, _userConfig), IntercomService.ConfigPath(this));
+            }
         }
         catch (Exception ex) when (ex is ConfigException or IOException)
         {
@@ -137,7 +227,10 @@ public sealed class SettingsActivity : Activity
             return;
         }
 
-        Prefs.SetStartOnBoot(this, _startOnBoot.Checked);
+        if (_policy.EnforcedAutostart == null || _admin)
+        {
+            Prefs.SetStartOnBoot(this, _startOnBoot.Checked);
+        }
         IntercomService.Restart(this);
         Finish();
     }

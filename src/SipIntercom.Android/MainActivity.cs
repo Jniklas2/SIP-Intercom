@@ -80,6 +80,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         _videoContainer.LayoutChange += (_, _) => FitVideo();
 
         FindViewById(Resource.Id.settings_button)!.Click += (_, _) => OpenSettings();
+        FindViewById(Resource.Id.app_title)!.LongClick += (_, _) => OpenAdminSettings();
         _acceptButton.Click += async (_, _) =>
         {
             _accepting = true;
@@ -211,6 +212,10 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         _registrationText.Text = service?.RegistrationText ?? "Startet …";
         _lastEventText.Text = service?.LastEvent ?? "";
 
+        // The administrator can hide the settings; the setup of an unconfigured device stays reachable.
+        bool settingsAllowed = service == null || service.Policy.SettingsAllowed || service.NeedsSetup;
+        FindViewById(Resource.Id.settings_button)!.Visibility = settingsAllowed ? ViewStates.Visible : ViewStates.Gone;
+
         var error = service?.StartError;
         _errorText.Text = error ?? "";
         _errorText.Visibility = string.IsNullOrEmpty(error) ? ViewStates.Gone : ViewStates.Visible;
@@ -269,6 +274,56 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
             return;
         }
         StartActivity(new Intent(this, typeof(SettingsActivity)));
+    }
+
+    /// <summary>Long press on the title: the administrator settings, after the admin PIN (set on first use).</summary>
+    private void OpenAdminSettings()
+    {
+        if (IntercomService.Instance?.CallState is not (null or CallState.Idle)) return;
+
+        bool hasPin = AdminPolicy.HasPin(this);
+        var input = new EditText(this)
+        {
+            InputType = global::Android.Text.InputTypes.ClassNumber | global::Android.Text.InputTypes.NumberVariationPassword,
+        };
+        var padding = (int)(24 * Resources!.DisplayMetrics!.Density);
+        var frame = new FrameLayout(this);
+        frame.SetPadding(padding, padding / 2, padding, 0);
+        frame.AddView(input);
+
+        new AlertDialog.Builder(this)
+            .SetTitle(hasPin ? "Admin-PIN" : "Admin-PIN festlegen")!
+            .SetMessage(hasPin ? "PIN eingeben, um die Admin-Einstellungen zu öffnen."
+                               : $"Noch keine Admin-PIN vergeben. Bitte eine PIN mit mindestens {AdminPolicy.MinPinLength} Ziffern festlegen.")!
+            .SetView(frame)!
+            .SetPositiveButton("OK", (_, _) =>
+            {
+                var pin = (input.Text ?? "").Trim();
+                if (!hasPin)
+                {
+                    if (pin.Length < AdminPolicy.MinPinLength || !pin.All(char.IsDigit))
+                    {
+                        Toast.MakeText(this, $"Mindestens {AdminPolicy.MinPinLength} Ziffern.", ToastLength.Long)!.Show();
+                        return;
+                    }
+                    AdminPolicy.SetPin(this, pin);
+                }
+                else
+                {
+                    switch (AdminPolicy.CheckPin(this, pin))
+                    {
+                        case AdminPolicy.PinResult.Wrong:
+                            Toast.MakeText(this, "Falsche PIN.", ToastLength.Short)!.Show();
+                            return;
+                        case AdminPolicy.PinResult.LockedOut:
+                            Toast.MakeText(this, "Zu viele Fehlversuche, bitte eine Minute warten.", ToastLength.Long)!.Show();
+                            return;
+                    }
+                }
+                StartActivity(new Intent(this, typeof(SettingsActivity)).PutExtra(SettingsActivity.ExtraAdmin, true));
+            })!
+            .SetNegativeButton("Abbrechen", (IDialogInterfaceOnClickListener?)null)!
+            .Show();
     }
 
     private void RequestPermissions()

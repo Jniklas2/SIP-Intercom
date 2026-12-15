@@ -14,6 +14,10 @@ public static class Prefs
 
     public static void SetStartOnBoot(Context context, bool value) => Get(context).Edit()!.PutBoolean("startOnBoot", value)!.Apply();
 
+    public static string? GetString(Context context, string key) => Get(context).GetString(key, null);
+
+    public static void SetString(Context context, string key, string value) => Get(context).Edit()!.PutString(key, value)!.Apply();
+
     /// <summary>Asked once to exclude the app from battery optimisation.</summary>
     public static bool AskedBattery(Context context) => Get(context).GetBoolean("askedBattery", false);
 
