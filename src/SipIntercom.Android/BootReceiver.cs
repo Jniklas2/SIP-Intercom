@@ -3,7 +3,10 @@ using Android.Content;
 
 namespace SipIntercom.Android;
 
-/// <summary>Starts the background service after the device booted or the app was updated.</summary>
+/// <summary>
+/// Starts the background service after the device booted or the app was updated, and after booting also opens
+/// the app (possible with "Über anderen Apps einblenden", otherwise it waits in the background until it rings).
+/// </summary>
 [BroadcastReceiver(Name = "io.github.jniklas2.sipintercom.BootReceiver", Enabled = true, Exported = true)]
 [IntentFilter([Intent.ActionBootCompleted, Intent.ActionMyPackageReplaced])]
 public sealed class BootReceiver : BroadcastReceiver
@@ -11,9 +14,21 @@ public sealed class BootReceiver : BroadcastReceiver
     public override void OnReceive(Context? context, Intent? intent)
     {
         if (context == null) return;
-        if (intent?.Action == Intent.ActionMyPackageReplaced || Prefs.StartOnBoot(context))
+        bool booted = intent?.Action == Intent.ActionBootCompleted;
+        if (!booted || Prefs.StartOnBoot(context))
         {
             IntercomService.Start(context);
+        }
+        if (booted && Prefs.StartOnBoot(context) && Prefs.CanComeToFront(context))
+        {
+            try
+            {
+                context.StartActivity(new Intent(context, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask));
+            }
+            catch (Exception)
+            {
+                // The service runs anyway and brings the screen to the front when it rings.
+            }
         }
     }
 }

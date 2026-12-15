@@ -186,13 +186,15 @@ selben Release. Sie hat dieselbe Bedienung: Klingeln mit **Annehmen**/**Ablehnen
 
 1. `SipIntercom.apk` auf das Tablet bringen (USB-Stick, Download im Browser oder `adb install SipIntercom.apk`)
    und installieren. Dafür muss in den Android-Einstellungen die Installation aus dieser Quelle erlaubt sein.
-2. App starten, Mikrofon erlauben und **Akku-Optimierung ausschalten** (Android fragt beim ersten Start danach).
-   Sonst kann Android die Anmeldung im Ruhezustand beenden und Anrufe gehen verloren.
+2. App starten, Mikrofon erlauben, **Akku-Optimierung ausschalten** und **„Über anderen Apps einblenden“ erlauben**
+   (Android fragt beim ersten Start nacheinander danach). Ohne Akku-Ausnahme kann Android die Anmeldung im Ruhezustand
+   beenden; ohne „Über anderen Apps einblenden“ darf die App weder nach dem Einschalten noch beim Klingeln von selbst
+   nach vorne kommen und zeigt dann nur eine Benachrichtigung.
 3. Die Einrichtung öffnet sich von selbst: SIP-Server, Benutzer, Passwort, optional Namen der Sprechstellen und der Türcode.
 
 Die App bleibt im Hintergrund angemeldet; das zeigt die dauerhafte Benachrichtigung *SIP-Intercom* mit dem
 Anmeldestatus. Beim Klingeln kommt der Anrufbildschirm nach vorne, auch bei gesperrtem oder dunklem Display.
-Nach dem Einschalten des Tablets startet sie von selbst (abschaltbar in den Einstellungen).
+Nach dem Einschalten des Tablets startet sie von selbst und öffnet sich (abschaltbar in den Einstellungen).
 
 **Als Startbildschirm (Kiosk):** Die App kann als Startbildschirm (Launcher) gewählt werden. Dann zeigt das Tablet
 nur noch die Sprechstelle; die Home-Taste führt immer zu ihr zurück. Android fragt beim ersten Druck auf Home,

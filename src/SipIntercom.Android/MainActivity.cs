@@ -118,6 +118,10 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         IsInFront = true;
         IntercomService.Changed += OnServiceChanged;
         IntercomService.Instance?.OnCallScreenShown();
+        if (_permissionsRequested)
+        {
+            AskForNextPermission(); // back from a system screen: ask for the next permission, if any
+        }
         Render();
     }
 
@@ -275,7 +279,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         }
         else
         {
-            AskForBatteryExemption();
+            _permissionsRequested = true; // OnResume asks for the rest
         }
     }
 
@@ -288,25 +292,59 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
             {
                 Toast.MakeText(this, "Ohne Mikrofon hört die Sprechstelle nichts.", ToastLength.Long)!.Show();
             }
-            AskForBatteryExemption();
+            _permissionsRequested = true; // OnResume follows and asks for the rest
         }
     }
 
-    /// <summary>Without this, Android may stop the registration in deep sleep and calls get lost.</summary>
-    private void AskForBatteryExemption()
+    /// <summary>
+    /// Asks for the next missing special permission, one at a time (each opens a system screen; the next one is
+    /// asked when the user comes back from it).
+    /// </summary>
+    private void AskForNextPermission()
+    {
+        if (!AskForBatteryExemption())
+        {
+            AskForOverlay();
+        }
+    }
+
+    private bool _permissionsRequested;
+
+    /// <summary>"Über anderen Apps einblenden": needed to open the app after booting and when it rings.</summary>
+    private void AskForOverlay()
+    {
+        if (Prefs.CanComeToFront(this) || Prefs.AskedOverlay(this)) return;
+        Prefs.SetAskedOverlay(this);
+        Toast.MakeText(this, "Bitte „Über anderen Apps einblenden“ erlauben, damit die Sprechstelle beim Klingeln nach vorne kommt.",
+            ToastLength.Long)!.Show();
+        try
+        {
+            StartActivity(new Intent(global::Android.Provider.Settings.ActionManageOverlayPermission,
+                global::Android.Net.Uri.Parse("package:" + PackageName)));
+        }
+        catch (ActivityNotFoundException)
+        {
+            // Some devices do not offer this screen.
+        }
+    }
+
+    /// <summary>Without this, Android may stop the registration in deep sleep and calls get lost. True if asked now.</summary>
+    private bool AskForBatteryExemption()
     {
         var power = (PowerManager)GetSystemService(PowerService)!;
-        if (power.IsIgnoringBatteryOptimizations(PackageName) || Prefs.AskedBattery(this)) return;
+        if (power.IsIgnoringBatteryOptimizations(PackageName) || Prefs.AskedBattery(this)) return false;
         Prefs.SetAskedBattery(this);
         try
         {
             var intent = new Intent(global::Android.Provider.Settings.ActionRequestIgnoreBatteryOptimizations,
                 global::Android.Net.Uri.Parse("package:" + PackageName));
             StartActivity(intent);
+            return true;
         }
         catch (ActivityNotFoundException)
         {
             // Some devices do not offer this dialog.
+            return false;
         }
     }
 

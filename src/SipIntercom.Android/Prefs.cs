@@ -18,4 +18,15 @@ public static class Prefs
     public static bool AskedBattery(Context context) => Get(context).GetBoolean("askedBattery", false);
 
     public static void SetAskedBattery(Context context) => Get(context).Edit()!.PutBoolean("askedBattery", true)!.Apply();
+
+    /// <summary>Asked once for "Über anderen Apps einblenden".</summary>
+    public static bool AskedOverlay(Context context) => Get(context).GetBoolean("askedOverlay", false);
+
+    public static void SetAskedOverlay(Context context) => Get(context).Edit()!.PutBoolean("askedOverlay", true)!.Apply();
+
+    /// <summary>
+    /// Android 10 only lets an app open its screen from the background (after booting, when it rings) with the
+    /// permission "Über anderen Apps einblenden".
+    /// </summary>
+    public static bool CanComeToFront(Context context) => global::Android.Provider.Settings.CanDrawOverlays(context);
 }

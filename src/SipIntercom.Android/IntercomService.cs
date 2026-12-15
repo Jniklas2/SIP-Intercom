@@ -215,9 +215,9 @@ public sealed class IntercomService : Service
         Video = null;
         VideoWidth = VideoHeight = 0;
         _ringtone?.Start();
-        // With the app in front the call screen is enough; the notification is only for the background,
-        // a dark or a locked display.
-        if (!MainActivity.IsInFront)
+        // The app comes to the front by itself if it may ("Über anderen Apps einblenden"); the notification is only
+        // the fallback without that permission, because then Android does not let it open from the background.
+        if (!MainActivity.IsInFront && !Prefs.CanComeToFront(this))
         {
             ShowCallNotification(caller);
         }
