@@ -224,8 +224,16 @@ public sealed class ConfigPolicy
     /// (e.g. <c>"Sip.Server"</c>, <c>"DoorStations"</c>); <paramref name="autostart"/> fixes the autostart if not
     /// null. Used by the Android admin settings and the admin tool.
     /// </summary>
-    public static string Build(IntercomConfig config, IEnumerable<string> lockedPaths, bool? autostart, bool allowSettings)
+    public static string Build(IntercomConfig config, IEnumerable<string> lockedPaths, bool? autostart, bool allowSettings) =>
+        Build(config, lockedPaths, autostart, allowSettings, enforce: true);
+
+    /// <summary>
+    /// Like <see cref="Build(IntercomConfig, IEnumerable{string}, bool?, bool)"/>; with <paramref name="enforce"/>
+    /// false the values go to <c>Defaults</c> (preset, changeable) instead of <c>Enforced</c>.
+    /// </summary>
+    public static string Build(IntercomConfig config, IEnumerable<string> paths, bool? autostart, bool allowSettings, bool enforce)
     {
+        var lockedPaths = paths;
         var full = ToNode(config);
         var enforced = new JsonObject(NodeOptions);
         foreach (var path in lockedPaths)
@@ -243,9 +251,62 @@ public sealed class ConfigPolicy
         var root = new JsonObject(NodeOptions)
         {
             ["AllowSettings"] = allowSettings,
-            ["Enforced"] = enforced,
+            [enforce ? "Enforced" : "Defaults"] = enforced,
         };
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+    }
+
+    /// <summary>
+    /// The policy as a .reg file for <c>HKLM\Software\Policies\SipIntercom</c> (import with regedit or
+    /// <c>reg import</c>, or as a template for a GPO); same layout as read by <see cref="FromRegistry"/>.
+    /// </summary>
+    public static string ToRegFile(string policyJson, string keyPath = @"HKEY_LOCAL_MACHINE\" + RegistryPath)
+    {
+        var policy = Parse(policyJson);
+        var text = new System.Text.StringBuilder();
+        text.Append("Windows Registry Editor Version 5.00\r\n\r\n");
+        text.Append($"[{keyPath}]\r\n");
+        if (policy.AllowSettings is bool allow)
+        {
+            text.Append($"\"AllowSettings\"=dword:{(allow ? 1 : 0):x8}\r\n");
+        }
+        text.Append("\r\n");
+        foreach (var (name, section) in new[] { ("Enforced", policy.Enforced), ("Defaults", policy.Defaults) })
+        {
+            if (section.Count > 0) WriteRegKey(text, keyPath + "\\" + name, section);
+        }
+        return text.ToString();
+    }
+
+    private static void WriteRegKey(System.Text.StringBuilder text, string path, JsonObject obj)
+    {
+        text.Append($"[{path}]\r\n");
+        foreach (var (name, value) in obj)
+        {
+            if (value is JsonObject) continue;
+            var line = value?.GetValueKind() switch
+            {
+                JsonValueKind.True => "dword:00000001",
+                JsonValueKind.False => "dword:00000000",
+                JsonValueKind.Number => $"dword:{value.GetValue<int>():x8}",
+                JsonValueKind.String => "\"" + value.GetValue<string>().Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"",
+                JsonValueKind.Array => MultiString(value.AsArray().Select(s => $"{s?["SipUser"]}={s?["Name"]}")),
+                _ => null,
+            };
+            if (line != null) text.Append($"\"{name}\"={line}\r\n");
+        }
+        text.Append("\r\n");
+        foreach (var (name, value) in obj)
+        {
+            if (value is JsonObject child && child.Count > 0) WriteRegKey(text, path + "\\" + name, child);
+        }
+    }
+
+    /// <summary>REG_MULTI_SZ in .reg syntax: UTF-16LE, each line ended with a NUL, then a final NUL.</summary>
+    private static string MultiString(IEnumerable<string> lines)
+    {
+        var bytes = System.Text.Encoding.Unicode.GetBytes(string.Concat(lines.Select(l => l + "\0")) + "\0");
+        return "hex(7):" + string.Join(",", bytes.Select(b => b.ToString("x2")));
     }
 
     // ---------------------------------------------------------------- helpers

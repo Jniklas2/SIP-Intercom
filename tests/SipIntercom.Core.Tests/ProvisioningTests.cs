@@ -195,6 +195,47 @@ public sealed class ProvisioningTests
         Assert.Equal("Version: 0.3.3 (ohne Statusabfrage)", await provisioner.QueryStatusAsync(Profile().Tablets[0], CancellationToken.None));
     }
 
+    [Fact]
+    public void Windows_files_carry_the_shared_settings()
+    {
+        var profile = Profile();
+        profile.UpdateSource = @"\\srv\upd"; // a share is fine on Windows
+        profile.RingtoneFile = "/sdcard/gong.mp3";
+        var files = profile.BuildWindowsFiles();
+
+        var policy = ConfigPolicy.Parse(files.PolicyJson);
+        Assert.True(policy.IsEnforced("Sip.Server"));
+        Assert.False(policy.IsEnforced("Sip.Username"));
+        Assert.False(policy.IsEnforced("Sip.Password"));
+        Assert.Equal(@"\\srv\upd", policy.Apply((string?)null).Update.Source);
+        Assert.Equal(false, policy.EnforcedAutostart);
+
+        var settings = IntercomConfig.Parse(files.AppSettingsJson, validate: false);
+        Assert.Equal("pbx.local", settings.Sip.Server);
+        Assert.Equal("", settings.Sip.Username);
+        Assert.True(string.IsNullOrEmpty(settings.Ui.RingtoneFile));
+
+        Assert.StartsWith("Windows Registry Editor Version 5.00", files.RegFile);
+        Assert.Contains(@"[HKEY_LOCAL_MACHINE\Software\Policies\SipIntercom\Enforced\Sip]", files.RegFile);
+        Assert.Contains("\"Server\"=\"pbx.local\"", files.RegFile);
+        Assert.Contains("\"Port\"=dword:000013ce", files.RegFile);
+        Assert.Contains("\"AllowSettings\"=dword:00000000", files.RegFile);
+        Assert.Contains(@"""Source""=""\\\\srv\\upd""", files.RegFile);
+        // "100=Haustür" NUL "101=Tor" NUL NUL in UTF-16LE
+        Assert.Contains("\"DoorStations\"=hex(7):31,00,30,00,30,00,3d,00,48,00,61,00,75,00,73,00,74,00,fc,00,72,00,00,00,31,00", files.RegFile);
+    }
+
+    [Fact]
+    public void Without_locking_windows_values_are_only_preset()
+    {
+        var profile = Profile();
+        profile.LockValues = false;
+        var policy = ConfigPolicy.Parse(profile.BuildWindowsFiles().PolicyJson);
+        Assert.False(policy.IsEnforced("Sip.Server"));
+        Assert.Equal("pbx.local", policy.Apply((string?)null).Sip.Server);
+        Assert.Contains("[HKEY_LOCAL_MACHINE\\Software\\Policies\\SipIntercom\\Defaults\\Sip]", profile.BuildWindowsFiles().RegFile);
+    }
+
     private sealed class FakeAdb
     {
         public List<IReadOnlyList<string>> Calls { get; } = new();

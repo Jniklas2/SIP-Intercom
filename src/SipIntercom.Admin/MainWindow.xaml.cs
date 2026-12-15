@@ -195,6 +195,9 @@ public partial class MainWindow : Window
 
     private void OnCancel(object sender, RoutedEventArgs e) => _run?.Cancel();
 
+    /// <summary>How many tablets are handled at the same time.</summary>
+    private const int Parallel = 4;
+
     private async Task RunAsync(List<TabletRow> rows)
     {
         rows = rows.Where(r => !string.IsNullOrWhiteSpace(r.Address)).ToList();
@@ -205,14 +208,24 @@ public partial class MainWindow : Window
         }
 
         var profile = Read();
-        // Check the shared settings once, with the first tablet's extension, before connecting anywhere.
+        // Check all settings before connecting anywhere.
         try
         {
             if (profile.ApkPath != null && !File.Exists(profile.ApkPath))
             {
                 throw new ConfigException("APK nicht gefunden: " + profile.ApkPath);
             }
-            foreach (var row in rows) profile.BuildConfig(row.ToEntry());
+            foreach (var row in rows)
+            {
+                try
+                {
+                    profile.BuildConfig(row.ToEntry());
+                }
+                catch (ConfigException ex)
+                {
+                    throw new ConfigException($"{row.Address}: {ex.Message}");
+                }
+            }
         }
         catch (ConfigException ex)
         {
@@ -221,53 +234,13 @@ public partial class MainWindow : Window
         }
         SaveAuto();
 
-        _run = new CancellationTokenSource();
-        var ct = _run.Token;
-        SetBusy(true);
-        try
+        int ok = 0;
+        await ForEachTabletAsync(rows, "läuft …", async (provisioner, row, ct) =>
         {
-            _adb ??= await GetAdbAsync(ct);
-            if (_adb == null) return;
-            await _adb.StartServerAsync(ct);
-
-            var provisioner = new TabletProvisioner(_adb.RunAsync, Write);
-            int ok = 0;
-            foreach (var row in rows)
-            {
-                ct.ThrowIfCancellationRequested();
-                row.Status = "läuft …";
-                Write("");
-                Write($"=== {row.Address} {row.Note} (Nebenstelle {row.Username}) ===");
-                try
-                {
-                    row.Status = await provisioner.RunAsync(profile, row.ToEntry(), ct);
-                    ok++;
-                }
-                catch (Exception ex) when (ex is ProvisioningException or ConfigException)
-                {
-                    row.Status = "Fehler";
-                    Write("FEHLER: " + ex.Message);
-                }
-                Write(row.Address + ": " + row.Status);
-            }
-            Write("");
-            Write($"Fertig: {ok} von {rows.Count} Tablets eingerichtet.");
-        }
-        catch (OperationCanceledException)
-        {
-            Write("Abgebrochen.");
-            foreach (var row in rows.Where(r => r.Status == "läuft …")) row.Status = "Abgebrochen";
-        }
-        catch (Exception ex)
-        {
-            Write("FEHLER: " + ex.Message);
-        }
-        finally
-        {
-            SetBusy(false);
-            _run.Dispose();
-            _run = null;
-        }
+            row.Status = await provisioner.RunAsync(profile, row.ToEntry(), ct);
+            Interlocked.Increment(ref ok);
+        });
+        Write($"Fertig: {ok} von {rows.Count} Tablets eingerichtet.");
     }
 
     private void OnStatus(object sender, RoutedEventArgs e) => _ = DiagnoseAsync(collect: false);
@@ -285,51 +258,70 @@ public partial class MainWindow : Window
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SipIntercom-Diagnose",
             DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
 
+        await ForEachTabletAsync(rows, collect ? "Logs werden geholt …" : "Abfrage …", async (provisioner, row, ct) =>
+        {
+            if (collect)
+            {
+                var folder = Path.Combine(root, row.Address.Replace(':', '_'));
+                var files = await provisioner.CollectDiagnosticsAsync(row.ToEntry(), folder, ct);
+                provisioner.Log($"{files.Count} Dateien in {folder}");
+                row.Status = "Logs geholt";
+            }
+            else
+            {
+                var status = await provisioner.QueryStatusAsync(row.ToEntry(), ct);
+                foreach (var line in status.Split('\n')) provisioner.Log(line.TrimEnd());
+                row.Status = StatusSummary(status);
+            }
+        });
+
+        if (collect && Directory.Exists(root))
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", root) { UseShellExecute = true });
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> for the tablets, <see cref="Parallel"/> at a time. Every log line starts with
+    /// the tablet's address, errors end up in its status.
+    /// </summary>
+    private async Task ForEachTabletAsync(List<TabletRow> rows, string busyText,
+        Func<TabletProvisioner, TabletRow, CancellationToken, Task> work)
+    {
         _run = new CancellationTokenSource();
         var ct = _run.Token;
         SetBusy(true);
         try
         {
             _adb ??= await GetAdbAsync(ct);
-            if (_adb == null) return;
-            await _adb.StartServerAsync(ct);
-            var provisioner = new TabletProvisioner(_adb.RunAsync, Write);
-            foreach (var row in rows)
-            {
-                ct.ThrowIfCancellationRequested();
-                Write("");
-                Write($"=== {row.Address} {row.Note} ===");
-                row.Status = collect ? "Logs werden geholt …" : "Abfrage …";
-                try
+            if (_adb is not { } adb) return;
+            await adb.StartServerAsync(ct);
+            Write("");
+
+            foreach (var row in rows) row.Status = "wartet";
+            await System.Threading.Tasks.Parallel.ForEachAsync(rows,
+                new ParallelOptions { MaxDegreeOfParallelism = Parallel, CancellationToken = ct },
+                async (row, token) =>
                 {
-                    if (collect)
+                    var name = row.Address.Trim();
+                    var provisioner = new TabletProvisioner(adb.RunAsync, line => Write($"[{name}] {line}"));
+                    await Dispatcher.InvokeAsync(() => row.Status = busyText);
+                    try
                     {
-                        var folder = Path.Combine(root, row.Address.Replace(':', '_'));
-                        var files = await provisioner.CollectDiagnosticsAsync(row.ToEntry(), folder, ct);
-                        Write($"{files.Count} Dateien in {folder}");
-                        row.Status = "Logs geholt";
+                        await work(provisioner, row, token);
                     }
-                    else
+                    catch (Exception ex) when (ex is ProvisioningException or ConfigException or IOException)
                     {
-                        var status = await provisioner.QueryStatusAsync(row.ToEntry(), ct);
-                        foreach (var line in status.Split('\n')) Write("  " + line.TrimEnd());
-                        row.Status = StatusSummary(status);
+                        row.Status = "Fehler";
+                        Write($"[{name}] FEHLER: {ex.Message}");
                     }
-                }
-                catch (ProvisioningException ex)
-                {
-                    row.Status = "Nicht erreichbar";
-                    Write("FEHLER: " + ex.Message);
-                }
-            }
-            if (collect && Directory.Exists(root))
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", root) { UseShellExecute = true });
-            }
+                    Write($"[{name}] {row.Status}");
+                });
         }
         catch (OperationCanceledException)
         {
             Write("Abgebrochen.");
+            foreach (var row in rows.Where(r => r.Status is "wartet" || r.Status == busyText)) row.Status = "Abgebrochen";
         }
         catch (Exception ex)
         {
@@ -352,6 +344,52 @@ public partial class MainWindow : Window
             if (line.StartsWith("Dienst: läuft nicht", StringComparison.Ordinal)) return "Dienst läuft nicht";
         }
         return status.Split('\n')[0].Trim();
+    }
+
+    // ------------------------------------------------------------------ menu
+
+    private void OnShowAdvanced(object sender, RoutedEventArgs e)
+    {
+        var visibility = ShowAdvanced.IsChecked ? Visibility.Visible : Visibility.Collapsed;
+        AdvancedGroup.Visibility = visibility;
+        DiagnosticsGroup.Visibility = visibility;
+    }
+
+    private void OnExit(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Writes policy.json, a .reg file and an appsettings.json for the Windows app.</summary>
+    private void OnWindowsFiles(object sender, RoutedEventArgs e)
+    {
+        WindowsFiles files;
+        try
+        {
+            files = Read().BuildWindowsFiles();
+        }
+        catch (ConfigException ex)
+        {
+            MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var dialog = new OpenFolderDialog { Title = "Ordner für die Windows-Vorgaben" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var folder = dialog.FolderName;
+            var utf8 = new System.Text.UTF8Encoding(false);
+            File.WriteAllText(Path.Combine(folder, ConfigPolicy.FileName), files.PolicyJson, utf8);
+            File.WriteAllText(Path.Combine(folder, "SipIntercom-Vorgaben.reg"), files.RegFile, System.Text.Encoding.Unicode);
+            File.WriteAllText(Path.Combine(folder, ConfigStore.FileName), files.AppSettingsJson, utf8);
+            Write($"Windows-Vorgaben in {folder}:");
+            Write($"  {ConfigPolicy.FileName}: nach %ProgramData%\\SipIntercom kopieren (gilt für alle Benutzer des PCs)");
+            Write("  SipIntercom-Vorgaben.reg: dasselbe für HKLM\\Software\\Policies\\SipIntercom (reg import oder GPO)");
+            Write($"  {ConfigStore.FileName}: Vorlage für %APPDATA%\\SipIntercom; Nebenstelle und Passwort fragt die Einrichtung");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", folder) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private async Task<Adb?> GetAdbAsync(CancellationToken ct)
@@ -388,7 +426,8 @@ public partial class MainWindow : Window
         StatusButton.IsEnabled = !busy;
         DiagnosticsButton.IsEnabled = !busy;
         Cancel.IsEnabled = busy;
-        SettingsPanel.IsEnabled = !busy;
+        SettingsPanel1.IsEnabled = !busy;
+        SettingsPanel2.IsEnabled = !busy;
         Tablets.IsReadOnly = busy;
     }
 

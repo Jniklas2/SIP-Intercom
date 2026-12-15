@@ -120,6 +120,21 @@ public sealed class SetupProfile
     /// <summary>The app settings for one tablet. Throws <see cref="ConfigException"/> if something is missing.</summary>
     public IntercomConfig BuildConfig(TabletEntry tablet)
     {
+        var config = BuildShared(android: true);
+        config.Sip.Username = (tablet.Username ?? "").Trim();
+        config.Sip.Password = tablet.Password ?? "";
+        config.Sip.AuthUsername = string.IsNullOrWhiteSpace(tablet.AuthUsername) ? null : tablet.AuthUsername.Trim();
+        config.Validate();
+        if (!string.IsNullOrWhiteSpace(AdminPin) && (AdminPin.Trim().Length < MinPinLength || !AdminPin.Trim().All(char.IsAsciiDigit)))
+        {
+            throw new ConfigException($"Die Admin-PIN muss aus mindestens {MinPinLength} Ziffern bestehen.");
+        }
+        return config;
+    }
+
+    /// <summary>The shared settings without extension and password, checked except for those.</summary>
+    private IntercomConfig BuildShared(bool android)
+    {
         var config = new IntercomConfig();
         config.Sip.Server = Server.Trim();
         config.Sip.Port = Port;
@@ -127,34 +142,46 @@ public sealed class SetupProfile
         config.Sip.LocalPort = LocalPort;
         config.Sip.RegisterExpirySeconds = RegisterExpirySeconds;
         config.Sip.KeepAliveSeconds = KeepAliveSeconds;
-        config.Sip.Username = (tablet.Username ?? "").Trim();
-        config.Sip.Password = tablet.Password ?? "";
-        config.Sip.AuthUsername = string.IsNullOrWhiteSpace(tablet.AuthUsername) ? null : tablet.AuthUsername.Trim();
         config.DoorStations = ParseDoorStations();
         config.Door.DtmfCode = DtmfCode.Trim();
         config.Door.DtmfMode = DtmfMode;
         config.Door.ToneDurationMs = ToneDurationMs;
         config.Door.TonePauseMs = TonePauseMs;
-        config.Ui.RingtoneFile = string.IsNullOrWhiteSpace(RingtoneFile) ? null : RingtoneFile.Trim();
+        // A sound file on the tablet means nothing on a PC.
+        config.Ui.RingtoneFile = !android || string.IsNullOrWhiteSpace(RingtoneFile) ? null : RingtoneFile.Trim();
         config.Logging.Verbose = Verbose;
         config.Logging.SipMessages = SipMessages;
         config.Update.CheckIntervalHours = UpdateCheckIntervalHours;
         config.Update.Source = string.IsNullOrWhiteSpace(UpdateSource) ? null : UpdateSource.Trim();
-        if (config.Update.Source != null &&
+        if (android && config.Update.Source != null &&
             !(Uri.TryCreate(config.Update.Source, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
         {
             throw new ConfigException("Update-Quelle: auf Android geht nur eine http(s)-Adresse.");
         }
-        config.Validate();
         if (ToneDurationMs is < 40 or > 2000 || TonePauseMs is < 0 or > 2000)
         {
             throw new ConfigException("Tondauer (40–2000 ms) bzw. Tonpause (0–2000 ms) außerhalb des Bereichs.");
         }
-        if (!string.IsNullOrWhiteSpace(AdminPin) && (AdminPin.Trim().Length < MinPinLength || !AdminPin.Trim().All(char.IsAsciiDigit)))
-        {
-            throw new ConfigException($"Die Admin-PIN muss aus mindestens {MinPinLength} Ziffern bestehen.");
-        }
+
+        // Check everything else with a placeholder extension.
+        var check = IntercomConfig.Parse(System.Text.Json.JsonSerializer.Serialize(config, IntercomConfig.JsonOptions), validate: false);
+        check.Sip.Username = "check";
+        check.Validate();
         return config;
+    }
+
+    /// <summary>
+    /// Files for the Windows app with the shared settings: <c>policy.json</c> (for
+    /// <c>%ProgramData%\SipIntercom</c>), the same as <c>.reg</c> for HKLM or a GPO, and an <c>appsettings.json</c>
+    /// whose extension and password the user enters in the set-up dialog. With <see cref="LockValues"/> the values are
+    /// enforced, otherwise only preset.
+    /// </summary>
+    public WindowsFiles BuildWindowsFiles()
+    {
+        var config = BuildShared(android: false);
+        var paths = LockedPaths.Where(p => p is not ("Sip.Username" or "Sip.Password" or "Sip.AuthUsername" or "Ui.RingtoneFile"));
+        var policy = ConfigPolicy.Build(config, paths, StartOnBoot, allowSettings: !HideSettings, enforce: LockValues);
+        return new WindowsFiles(policy, ConfigPolicy.ToRegFile(policy), ConfigStore.ToJson(config));
     }
 
     /// <summary>Paths fixed with <see cref="LockValues"/>: everything the tool sets.</summary>
@@ -172,6 +199,9 @@ public sealed class SetupProfile
             ? ""
             : ConfigPolicy.Build(config, LockValues ? LockedPaths : [], LockValues ? StartOnBoot : null, allowSettings: !HideSettings);
 }
+
+/// <summary>Configuration files for the Windows app.</summary>
+public sealed record WindowsFiles(string PolicyJson, string RegFile, string AppSettingsJson);
 
 public sealed class TabletEntry
 {

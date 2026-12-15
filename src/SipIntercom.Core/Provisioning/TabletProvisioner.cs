@@ -39,6 +39,9 @@ public sealed class TabletProvisioner
         _log = log;
     }
 
+    /// <summary>Writes a line to this tablet's log.</summary>
+    public void Log(string line) => _log(line);
+
     /// <summary>Sets up the tablet; returns the status text for the list. Throws <see cref="ProvisioningException"/>.</summary>
     public async Task<string> RunAsync(SetupProfile profile, TabletEntry tablet, CancellationToken ct)
     {

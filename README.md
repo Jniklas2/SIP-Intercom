@@ -253,6 +253,15 @@ alle Werte am Tablet gesperrt. Das lässt sich jederzeit wiederholen, z. B. nach
 Das Tool setzt alle Optionen der App: neben Anlage und Tür auch Anmeldedauer, Keep-Alive, DTMF-Tondauer, Klingelton,
 Update-Intervall, Autostart sowie Diagnose-Log und SIP-Mitschnitt. *Anzeigen* neben der Admin-PIN macht sie lesbar.
 
+Die Tablets werden gleichzeitig eingerichtet (bis zu vier auf einmal); jede Zeile im Protokoll beginnt mit der IP.
+Selten gebrauchte Optionen und die Diagnose blendet *Ansicht → Erweitert und Diagnose* ein.
+
+**Windows-Vorgaben:** *Datei → Windows-Vorgaben erstellen …* schreibt die gemeinsamen Einstellungen für die
+Windows-App in einen Ordner: `policy.json` (nach `%ProgramData%\SipIntercom`), dasselbe als
+`SipIntercom-Vorgaben.reg` für `HKLM\Software\Policies\SipIntercom` (z. B. per GPO) und eine `appsettings.json` als
+Vorlage, bei der die Einrichtung nur noch Nebenstelle und Passwort fragt. Mit *Werte festlegen* sind die Werte
+festgelegt (`Enforced`), sonst nur vorbelegt (`Defaults`).
+
 **Ferndiagnose:** *Status abfragen* zeigt je Tablet Version, Anmeldung an der Anlage, letzten Fehler, Geräteeigentümer,
 Kiosk und Rechte. *Logs holen* legt App-Logs, Systemprotokoll (logcat) und ein Bildschirmfoto nach
 `Dokumente\SipIntercom-Diagnose\<Zeit>\<IP>` und öffnet den Ordner. Beides gilt für die ausgewählten Tablets, sonst für alle.
