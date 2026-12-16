@@ -192,6 +192,10 @@ selben Release. Sie hat dieselbe Bedienung: Klingeln mit **Annehmen**/**Ablehnen
    nach vorne kommen und zeigt dann nur eine Benachrichtigung.
 3. Die Einrichtung öffnet sich von selbst: SIP-Server, Benutzer, Passwort, optional Namen der Sprechstellen und der Türcode.
 
+Der Startbildschirm zeigt oben links die Anmeldung, oben rechts Wochentag und Datum, in der Mitte groß die Uhrzeit
+und darunter *Nicht stören* und *Einstellungen*. Meldungen wie „Die Sprechstelle hat aufgelegt.“ verschwinden nach
+einer Minute.
+
 Die App bleibt im Hintergrund angemeldet; das zeigt die dauerhafte Benachrichtigung *SIP-Intercom* mit dem
 Anmeldestatus. Beim Klingeln kommt der Anrufbildschirm nach vorne, auch bei gesperrtem oder dunklem Display.
 Nach dem Einschalten des Tablets startet sie von selbst und öffnet sich (abschaltbar in den Einstellungen).
@@ -269,8 +273,8 @@ Vorlage, bei der die Einrichtung nur noch Nebenstelle und Passwort fragt. Mit *W
 festgelegt (`Enforced`), sonst nur vorbelegt (`Defaults`).
 
 **Ferndiagnose:** *Status abfragen* zeigt je Tablet Version, Anmeldung an der Anlage, letzten Fehler, Geräteeigentümer,
-Kiosk und Rechte. *Logs holen* legt App-Logs, Systemprotokoll (logcat) und ein Bildschirmfoto nach
-`Dokumente\SipIntercom-Diagnose\<Zeit>\<IP>` und öffnet den Ordner. Beides gilt für die ausgewählten Tablets, sonst für alle.
+Kiosk und Rechte. *Ausgewähltes holen* legt je nach Auswahl Status, App-Logs, Systemprotokoll (logcat) und
+ein Bildschirmfoto nach `Dokumente\SipIntercom-Diagnose\<Zeit>\<IP>` und öffnet den Ordner. Beides gilt für die ausgewählten Tablets, sonst für alle.
 Für mehr Details vorher *Diagnose-Log* (und bei Bedarf *Alle SIP-Nachrichten*) einschalten und neu einrichten.
 
 Die Liste wird in `%APPDATA%\SipIntercom\admin-profile.json` gespeichert und lässt sich als Profil exportieren.
@@ -326,8 +330,9 @@ deren Ende.
 `DoNotDisturb.Mode` legt fest, was ein Anruf dann tut: `silent` (Standard) zeigt ihn wie gewohnt, nur ohne Klingelton;
 `reject` weist ihn als besetzt ab, angezeigt wird nichts. Beides lässt sich wie alle Einstellungen per Vorgabe
 festlegen; im Admin-Tool gibt es einen gemeinsamen Zeitplan und je Tablet einen eigenen (Spalte *Nicht stören*).
-`DoNotDisturb.Enabled: false` nimmt die Funktion ganz heraus (kein Knopf, kein Zeitplan); im Admin-Tool für alle
-(*Auf den Tablets anbieten*) oder je Tablet (Spalte *NS aus*), für Windows über die Vorgaben.
+`DoNotDisturb.Enabled: false` nimmt die Funktion ganz heraus (kein Knopf, kein Zeitplan). Im Admin-Tool gilt
+*Knopf auf allen Tablets anzeigen* für alle, die Spalte *NS-Knopf* weicht je Tablet davon ab (*anzeigen* bzw.
+*ausblenden*); für Windows über die Vorgaben.
 
 ## Fehlersuche
 

@@ -122,7 +122,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         IntercomService.Changed += OnServiceChanged;
         IntercomService.Dnd.Changed += OnServiceChanged;
         _dndTick ??= new DndTick(this);
-        _handler.PostDelayed(_dndTick, 30_000);
+        _handler.PostDelayed(_dndTick, 10_000);
         IntercomService.Instance?.OnCallScreenShown();
         if (ApplyKiosk())
         {
@@ -168,16 +168,23 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
 
     private void OnServiceChanged() => RunOnUiThread(Render);
 
+    private static readonly TimeSpan LastEventVisible = TimeSpan.FromMinutes(1);
+
+    private static readonly string[] Weekdays = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+
+    /// <summary>"Mittwoch 16.12.2026", German whatever language the tablet is set to.</summary>
+    internal static string GermanDate(DateTime date) => $"{Weekdays[(int)date.DayOfWeek]} {date:dd.MM.yyyy}";
+
     private readonly Handler _handler = new(Looper.MainLooper!);
     private DndTick? _dndTick;
 
-    /// <summary>The schedule switches "Nicht stören" on and off by itself: redraw every half minute.</summary>
+    /// <summary>Redraws every ten seconds: date, the "Nicht stören" schedule and the last event change by themselves.</summary>
     private sealed class DndTick(MainActivity activity) : Java.Lang.Object, Java.Lang.IRunnable
     {
         public void Run()
         {
             activity.Render();
-            activity._handler.PostDelayed(this, 30_000);
+            activity._handler.PostDelayed(this, 10_000);
         }
     }
 
@@ -290,7 +297,11 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         dot.SetColor(color);
         _registrationDot.Background = dot;
         _registrationText.Text = service?.RegistrationText ?? "Startet …";
-        _lastEventText.Text = service?.LastEvent ?? "";
+        // "Aufgelegt" and the like only for a minute, then the start screen is clean again.
+        bool recent = service != null && DateTime.UtcNow - service.LastEventTime < LastEventVisible;
+        _lastEventText.Text = recent ? service!.LastEvent ?? "" : "";
+        _lastEventText.Visibility = string.IsNullOrEmpty(_lastEventText.Text) ? ViewStates.Gone : ViewStates.Visible;
+        FindViewById<TextView>(Resource.Id.date_text)!.Text = GermanDate(DateTime.Now);
 
         var dnd = IntercomService.Dnd.Describe();
         var dndText = FindViewById<TextView>(Resource.Id.dnd_text)!;

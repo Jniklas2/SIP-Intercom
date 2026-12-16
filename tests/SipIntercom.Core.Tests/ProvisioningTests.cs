@@ -67,12 +67,28 @@ public sealed class ProvisioningTests
         profile.Tablets[0].DndSchedule = "täglich 12:00-13:00";
         Assert.Equal("täglich 12:00-13:00", profile.BuildConfig(profile.Tablets[0]).DoNotDisturb.Schedule);
 
-        profile.Tablets[0].DndOff = true;
+        profile.Tablets[0].DndShow = false;
         Assert.False(profile.BuildConfig(profile.Tablets[0]).DoNotDisturb.Enabled);
+
+        // Hidden for all, shown again on one tablet.
+        profile.DndEnabled = false;
+        Assert.False(profile.BuildConfig(new TabletEntry { Address = "10.0.5.21", Username = "202", Password = "x" }).DoNotDisturb.Enabled);
+        profile.Tablets[0].DndShow = true;
+        Assert.True(profile.BuildConfig(profile.Tablets[0]).DoNotDisturb.Enabled);
+        profile.DndEnabled = true;
+        profile.Tablets[0].DndShow = false;
         Assert.True(ConfigPolicy.Parse(profile.BuildPolicy(profile.BuildConfig(profile.Tablets[0]))).IsEnforced("DoNotDisturb.Enabled"));
 
         profile.Tablets[0].DndSchedule = "abends";
         Assert.Throws<ConfigException>(() => profile.BuildConfig(profile.Tablets[0]));
+    }
+
+    [Fact]
+    public void Old_profiles_with_dnd_off_still_hide_it()
+    {
+        var profile = SetupProfile.Parse("""{ "Tablets": [ { "Address": "10.0.5.20", "DndOff": true } ] }""");
+        Assert.False(profile.Tablets[0].DndShow);
+        Assert.DoesNotContain("DndOff", profile.ToJson());
     }
 
     [Fact]
@@ -248,6 +264,25 @@ public sealed class ProvisioningTests
             Assert.Contains(adb.Calls, c => c.Contains("pull") && c.Contains("/storage/emulated/0/Android/data/io.github.jniklas2.sipintercom/files/logs"));
             Assert.Contains(adb.Calls, c => c.Contains("screencap"));
             Assert.Equal("disconnect", adb.Calls[^1][0]);
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public async Task Only_the_chosen_diagnostics_are_fetched()
+    {
+        var adb = new FakeAdb();
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+        var folder = Path.Combine(Path.GetTempPath(), "sipintercom-diag-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files = await provisioner.CollectDiagnosticsAsync(Profile().Tablets[0], folder, DiagnosticsParts.Screenshot, CancellationToken.None);
+            Assert.Single(files);
+            Assert.Contains(adb.Calls, c => c.Contains("screencap"));
+            Assert.DoesNotContain(adb.Calls, c => c.Contains("logcat") || c.Contains("broadcast"));
         }
         finally
         {

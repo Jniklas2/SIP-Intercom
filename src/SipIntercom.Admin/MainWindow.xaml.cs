@@ -265,6 +265,17 @@ public partial class MainWindow : Window
         if (rows.Count == 0) rows = _tablets.Where(r => !string.IsNullOrWhiteSpace(r.Address)).ToList();
         if (rows.Count == 0) return;
 
+        var parts = DiagnosticsParts.None;
+        if (FetchStatus.IsChecked == true) parts |= DiagnosticsParts.Status;
+        if (FetchAppLogs.IsChecked == true) parts |= DiagnosticsParts.AppLogs;
+        if (FetchSystemLog.IsChecked == true) parts |= DiagnosticsParts.SystemLog;
+        if (FetchScreenshot.IsChecked == true) parts |= DiagnosticsParts.Screenshot;
+        if (collect && parts == DiagnosticsParts.None)
+        {
+            MessageBox.Show(this, "Bitte mindestens eines auswählen, das geholt werden soll.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SipIntercom-Diagnose",
             DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
 
@@ -273,7 +284,7 @@ public partial class MainWindow : Window
             if (collect)
             {
                 var folder = Path.Combine(root, row.Address.Replace(':', '_'));
-                var files = await provisioner.CollectDiagnosticsAsync(row.ToEntry(), folder, ct);
+                var files = await provisioner.CollectDiagnosticsAsync(row.ToEntry(), folder, parts, ct);
                 provisioner.Log($"{files.Count} Dateien in {folder}");
                 row.Status = "Logs geholt";
             }
@@ -464,7 +475,14 @@ public sealed class TabletRow : INotifyPropertyChanged
     public string Password { get; set; } = "";
     public string? AuthUsername { get; set; }
     public string? DndSchedule { get; set; }
-    public bool DndOff { get; set; }
+    public bool? DndShow { get; set; }
+
+    /// <summary>The list's choice for the "Nicht stören" button.</summary>
+    public string DndChoice
+    {
+        get => DndShow switch { true => "anzeigen", false => "ausblenden", _ => "wie alle" };
+        set => DndShow = value switch { "anzeigen" => true, "ausblenden" => false, _ => null };
+    }
 
     public string Status
     {
@@ -480,7 +498,7 @@ public sealed class TabletRow : INotifyPropertyChanged
     {
         Address = t.Address, Note = t.Note, Username = t.Username, Password = t.Password, AuthUsername = t.AuthUsername,
         DndSchedule = t.DndSchedule,
-        DndOff = t.DndOff,
+        DndShow = t.DndShow,
     };
 
     public TabletEntry ToEntry() => new()
@@ -488,6 +506,6 @@ public sealed class TabletRow : INotifyPropertyChanged
         Address = Address.Trim(), Note = Note, Username = Username.Trim(), Password = Password,
         AuthUsername = string.IsNullOrWhiteSpace(AuthUsername) ? null : AuthUsername.Trim(),
         DndSchedule = string.IsNullOrWhiteSpace(DndSchedule) ? null : DndSchedule.Trim(),
-        DndOff = DndOff,
+        DndShow = DndShow,
     };
 }

@@ -176,8 +176,8 @@
 
                     <GroupBox Header="Nicht stören">
                         <StackPanel>
-                            <CheckBox x:Name="DndEnabled" Content="Auf den Tablets anbieten"
-                                      ToolTip="Aus = kein Knopf und kein Zeitplan. Einzelne Tablets lassen sich in der Liste (Spalte „NS aus“) ausnehmen." />
+                            <CheckBox x:Name="DndEnabled" Content="Knopf auf allen Tablets anzeigen"
+                                      ToolTip="Aus = kein Knopf und kein Zeitplan. Je Tablet abweichend: Spalte „NS-Knopf“ in der Liste (anzeigen / ausblenden)." />
                             <DockPanel ToolTip="Für alle Tablets ohne eigenen Zeitplan (Spalte „Nicht stören“ in der Liste). Z. B. „Mo-Fr 22:00-06:30; Sa-So 00:00-24:00“, leer = keiner.">
                                 <TextBlock Style="{StaticResource Label}" Text="Zeitplan" Width="90" />
                                 <TextBox x:Name="DndSchedule" />
@@ -216,11 +216,15 @@
                             <CheckBox x:Name="Verbose" Content="Diagnose-Log (SDP, Codecs, Video)" />
                             <CheckBox x:Name="SipMessages" Content="Alle SIP-Nachrichten mitschreiben" />
                             <TextBlock Style="{StaticResource Hint}" Text="Wirkt nach dem nächsten Einrichten. Abfragen gelten für die ausgewählten Tablets, sonst für alle." />
-                            <WrapPanel Margin="0,4,0,0">
-                                <Button x:Name="StatusButton" Content="Status abfragen" Click="OnStatus" />
-                                <Button x:Name="DiagnosticsButton" Content="Logs holen" Click="OnDiagnostics"
-                                        ToolTip="App-Logs, Systemprotokoll und Bildschirmfoto nach Dokumente\SipIntercom-Diagnose" />
+                            <Button x:Name="StatusButton" Content="Status abfragen" Click="OnStatus" HorizontalAlignment="Left" Margin="0,4,0,6" />
+                            <TextBlock Text="Holen nach Dokumente\SipIntercom-Diagnose:" Margin="0,2,0,0" />
+                            <WrapPanel>
+                                <CheckBox x:Name="FetchStatus" Content="Status" IsChecked="True" Margin="0,3,12,3" />
+                                <CheckBox x:Name="FetchAppLogs" Content="App-Logs" IsChecked="True" Margin="0,3,12,3" />
+                                <CheckBox x:Name="FetchSystemLog" Content="Systemprotokoll" IsChecked="True" Margin="0,3,12,3" />
+                                <CheckBox x:Name="FetchScreenshot" Content="Bildschirmfoto" IsChecked="True" Margin="0,3,12,3" />
                             </WrapPanel>
+                            <Button x:Name="DiagnosticsButton" Content="Ausgewähltes holen" Click="OnDiagnostics" HorizontalAlignment="Left" Margin="0,4,0,0" />
                         </StackPanel>
                     </GroupBox>
                 </StackPanel>
@@ -249,7 +253,15 @@
                         <DataGridTextColumn Header="Passwort" Binding="{Binding Password, UpdateSourceTrigger=PropertyChanged}" Width="100" />
                         <DataGridTextColumn Header="Auth-Benutzer" Binding="{Binding AuthUsername, UpdateSourceTrigger=PropertyChanged}" Width="80" />
                         <DataGridTextColumn Header="Nicht stören" Binding="{Binding DndSchedule, UpdateSourceTrigger=PropertyChanged}" Width="120" />
-                        <DataGridCheckBoxColumn Header="NS aus" Binding="{Binding DndOff, UpdateSourceTrigger=PropertyChanged}" Width="50" />
+                        <DataGridComboBoxColumn Header="NS-Knopf" SelectedItemBinding="{Binding DndChoice, UpdateSourceTrigger=PropertyChanged}" Width="95">
+                            <DataGridComboBoxColumn.ItemsSource>
+                                <x:Array Type="sys:String" xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+                                    <sys:String>wie alle</sys:String>
+                                    <sys:String>anzeigen</sys:String>
+                                    <sys:String>ausblenden</sys:String>
+                                </x:Array>
+                            </DataGridComboBoxColumn.ItemsSource>
+                        </DataGridComboBoxColumn>
                         <DataGridTextColumn Header="Status" Binding="{Binding Status}" IsReadOnly="True" Width="140" />
                     </DataGrid.Columns>
                 </DataGrid>

@@ -180,7 +180,11 @@ public sealed class TabletProvisioner
     /// Collects everything for an analysis into <paramref name="folder"/>: the app's state, its log files, the
     /// system log (logcat) and a screenshot. Returns the list of files.
     /// </summary>
-    public async Task<IReadOnlyList<string>> CollectDiagnosticsAsync(TabletEntry tablet, string folder, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> CollectDiagnosticsAsync(TabletEntry tablet, string folder, CancellationToken ct) =>
+        await CollectDiagnosticsAsync(tablet, folder, DiagnosticsParts.All, ct);
+
+    /// <summary>Collects only the chosen <paramref name="parts"/> into <paramref name="folder"/>.</summary>
+    public async Task<IReadOnlyList<string>> CollectDiagnosticsAsync(TabletEntry tablet, string folder, DiagnosticsParts parts, CancellationToken ct)
     {
         var serial = tablet.Serial;
         Directory.CreateDirectory(folder);
@@ -188,34 +192,46 @@ public sealed class TabletProvisioner
         await ConnectAsync(serial, ct);
         try
         {
-            _log("Status …");
-            var status = await StatusAsync(serial, ct);
-            files.Add(Save(folder, "status.txt", status));
-
-            _log("App-Logs …");
-            var export = await Shell(serial, ct, "am", "broadcast", "-f", BroadcastFlags, "-n", ProvisionComponent, "--ez", "exportLogs", "true");
-            var (ok, remote) = ParseBroadcastResult(export.Output);
-            if (ok && remote.StartsWith('/'))
+            if (parts.HasFlag(DiagnosticsParts.Status))
             {
-                var pull = await _adb(["-s", serial, "pull", remote, Path.Combine(folder, "app-logs")], ct);
-                if (pull.Ok) files.Add(Path.Combine(folder, "app-logs"));
-                else _log("App-Logs konnten nicht geholt werden: " + LastLine(pull.Output));
-            }
-            else
-            {
-                _log("App-Logs nicht verfügbar: " + remote);
+                _log("Status …");
+                var status = await StatusAsync(serial, ct);
+                files.Add(Save(folder, "status.txt", status));
             }
 
-            _log("Systemprotokoll (logcat) …");
-            var logcat = await Shell(serial, ct, "logcat", "-d", "-v", "time");
-            files.Add(Save(folder, "logcat.txt", logcat.Output));
+            if (parts.HasFlag(DiagnosticsParts.AppLogs))
+            {
+                _log("App-Logs …");
+                var export = await Shell(serial, ct, "am", "broadcast", "-f", BroadcastFlags, "-n", ProvisionComponent, "--ez", "exportLogs", "true");
+                var (ok, remote) = ParseBroadcastResult(export.Output);
+                if (ok && remote.StartsWith('/'))
+                {
+                    var pull = await _adb(["-s", serial, "pull", remote, Path.Combine(folder, "app-logs")], ct);
+                    if (pull.Ok) files.Add(Path.Combine(folder, "app-logs"));
+                    else _log("App-Logs konnten nicht geholt werden: " + LastLine(pull.Output));
+                }
+                else
+                {
+                    _log("App-Logs nicht verfügbar: " + remote);
+                }
+            }
 
-            _log("Bildschirmfoto …");
-            const string screen = "/sdcard/sipintercom-screen.png";
-            await Shell(serial, ct, "screencap", "-p", screen);
-            var shot = await _adb(["-s", serial, "pull", screen, Path.Combine(folder, "bildschirm.png")], ct);
-            await Shell(serial, ct, "rm", "-f", screen);
-            if (shot.Ok) files.Add(Path.Combine(folder, "bildschirm.png"));
+            if (parts.HasFlag(DiagnosticsParts.SystemLog))
+            {
+                _log("Systemprotokoll (logcat) …");
+                var logcat = await Shell(serial, ct, "logcat", "-d", "-v", "time");
+                files.Add(Save(folder, "logcat.txt", logcat.Output));
+            }
+
+            if (parts.HasFlag(DiagnosticsParts.Screenshot))
+            {
+                _log("Bildschirmfoto …");
+                const string screen = "/sdcard/sipintercom-screen.png";
+                await Shell(serial, ct, "screencap", "-p", screen);
+                var shot = await _adb(["-s", serial, "pull", screen, Path.Combine(folder, "bildschirm.png")], ct);
+                await Shell(serial, ct, "rm", "-f", screen);
+                if (shot.Ok) files.Add(Path.Combine(folder, "bildschirm.png"));
+            }
             return files;
         }
         finally
@@ -331,6 +347,18 @@ public sealed class TabletProvisioner
         var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return lines.Length == 0 ? "(keine Ausgabe)" : lines[^1];
     }
+}
+
+/// <summary>What "Logs holen" fetches from a tablet.</summary>
+[Flags]
+public enum DiagnosticsParts
+{
+    None = 0,
+    Status = 1,
+    AppLogs = 2,
+    SystemLog = 4,
+    Screenshot = 8,
+    All = Status | AppLogs | SystemLog | Screenshot,
 }
 
 public sealed class ProvisioningException(string message) : Exception(message);

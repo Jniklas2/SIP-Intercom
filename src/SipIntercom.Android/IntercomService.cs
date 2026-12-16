@@ -53,6 +53,9 @@ public sealed class IntercomService : Service
     public int VideoHeight { get; private set; }
     public bool Muted { get; private set; }
     public string? LastEvent { get; private set; }
+
+    /// <summary>When <see cref="LastEvent"/> happened; the screen hides it after a minute.</summary>
+    public DateTime LastEventTime { get; private set; }
     public string? DoorStatus { get; private set; }
 
     public CallState CallState => Phone?.State ?? CallState.Idle;
@@ -269,6 +272,7 @@ public sealed class IntercomService : Service
         Caller = null;
         Video = null;
         LastEvent = $"{DateTime.Now:HH:mm}  {reason}";
+        LastEventTime = DateTime.UtcNow;
         RaiseChanged();
     }
 

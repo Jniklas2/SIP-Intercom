@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly bool _videoAvailable;
     private readonly Ringtone _ringtone;
     private readonly DoNotDisturb _dnd;
+    private DateTime _lastEventTime;
     private readonly System.Windows.Threading.DispatcherTimer _dndTimer;
 
     private WriteableBitmap? _videoBitmap;
@@ -25,8 +26,13 @@ public partial class MainWindow : Window
         _dnd = dnd;
         _dnd.Changed += OnDndChanged;
         // The schedule switches on and off by itself: refresh the display every half minute.
-        _dndTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _dndTimer.Tick += (_, _) => ShowDnd();
+        _dndTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        _dndTimer.Tick += (_, _) =>
+        {
+            ShowDnd();
+            // "Aufgelegt" and the like only for a minute.
+            if (LastEventText.Text.Length > 0 && DateTime.UtcNow - _lastEventTime > TimeSpan.FromMinutes(1)) LastEventText.Text = "";
+        };
         _dndTimer.Start();
         Loaded += (_, _) => ShowDnd();
 
@@ -182,6 +188,7 @@ public partial class MainWindow : Window
     {
         _ringtone.Stop();
         LastEventText.Text = $"{DateTime.Now:HH:mm}  {reason}";
+        _lastEventTime = DateTime.UtcNow;
         VideoImage.Source = null;
         _videoBitmap = null;
         SetPanel(IdlePanel);

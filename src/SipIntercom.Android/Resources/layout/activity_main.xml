@@ -3,39 +3,50 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@color/background">
 
-    <!-- Ruhe: Anmeldestatus, letztes Ereignis -->
-    <LinearLayout android:id="@+id/idle_panel"
-        android:layout_width="match_parent" android:layout_height="match_parent"
-        android:orientation="vertical" android:gravity="center" android:padding="32dp">
-
-        <!-- Langer Druck: Admin-Einstellungen (mit PIN) -->
-        <TextView android:id="@+id/app_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/app_name" android:textSize="32sp" android:textColor="@color/text" />
+    <!-- Ruhe: oben links die Anmeldung, oben rechts das Datum, in der Mitte Uhrzeit und Knöpfe -->
+    <FrameLayout android:id="@+id/idle_panel"
+        android:layout_width="match_parent" android:layout_height="match_parent" android:padding="20dp">
 
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="24dp">
-            <View android:id="@+id/registration_dot" android:layout_width="20dp" android:layout_height="20dp"
-                android:background="@drawable/dot" android:layout_marginEnd="12dp" />
+            android:layout_gravity="top|start" android:orientation="horizontal" android:gravity="center_vertical">
+            <View android:id="@+id/registration_dot" android:layout_width="18dp" android:layout_height="18dp"
+                android:background="@drawable/dot" android:layout_marginEnd="10dp" />
             <TextView android:id="@+id/registration_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="20sp" android:textColor="@color/text" />
         </LinearLayout>
 
-        <TextView android:id="@+id/last_event_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:textSize="16sp" android:textColor="@color/muted" />
+        <TextView android:id="@+id/date_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="top|end" android:textSize="20sp" android:textColor="@color/text" />
 
-        <TextView android:id="@+id/error_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:textSize="16sp" android:textColor="#EF9A9A" android:gravity="center"
-            android:visibility="gone" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_gravity="center" android:orientation="vertical" android:gravity="center_horizontal">
 
-        <Button android:id="@+id/dnd_button" style="@style/PillButton"
-            android:layout_marginTop="36dp" android:text="🔕  Nicht stören" />
+            <!-- Langer Druck: Admin-Einstellungen (mit PIN) -->
+            <TextView android:id="@+id/app_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/app_name" android:textSize="28sp" android:textColor="@color/muted" />
 
-        <TextView android:id="@+id/dnd_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:textSize="16sp" android:textColor="#FFB74D" android:visibility="gone" />
+            <TextClock android:id="@+id/clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:format24Hour="HH:mm" android:format12Hour="HH:mm" android:textSize="96sp"
+                android:textColor="@color/text" android:fontFamily="sans-serif-light" android:includeFontPadding="false"
+                android:layout_marginTop="4dp" />
 
-        <Button android:id="@+id/settings_button" style="@style/PillButton"
-            android:layout_marginTop="16dp" android:text="⚙  Einstellungen" />
-    </LinearLayout>
+            <TextView android:id="@+id/last_event_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:textSize="16sp" android:textColor="@color/muted" />
+
+            <TextView android:id="@+id/error_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:textSize="16sp" android:textColor="#EF9A9A" android:gravity="center"
+                android:visibility="gone" />
+
+            <Button android:id="@+id/dnd_button" style="@style/PillButton"
+                android:layout_marginTop="28dp" android:text="🔕  Nicht stören" />
+
+            <TextView android:id="@+id/dnd_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:textSize="16sp" android:textColor="#FFB74D" android:visibility="gone" />
+
+            <Button android:id="@+id/settings_button" style="@style/PillButton"
+                android:layout_marginTop="16dp" android:text="⚙  Einstellungen" />
+        </LinearLayout>
+    </FrameLayout>
 
     <!-- Klingeln -->
     <LinearLayout android:id="@+id/ringing_panel"

@@ -48,7 +48,7 @@ public sealed class SetupProfile
 
     public DoNotDisturbMode DndMode { get; set; } = DoNotDisturbMode.Silent;
 
-    /// <summary>"Nicht stören" available on the tablets (each can switch it off with <see cref="TabletEntry.DndOff"/>).</summary>
+    /// <summary>"Nicht stören" available on the tablets (each tablet can differ, see <see cref="TabletEntry.DndShow"/>).</summary>
     public bool DndEnabled { get; set; } = true;
 
     /// <summary>Set the tablet's date, time and time zone from this PC (device owner only).</summary>
@@ -138,9 +138,9 @@ public sealed class SetupProfile
         config.Sip.Username = (tablet.Username ?? "").Trim();
         config.Sip.Password = tablet.Password ?? "";
         config.Sip.AuthUsername = string.IsNullOrWhiteSpace(tablet.AuthUsername) ? null : tablet.AuthUsername.Trim();
-        if (tablet.DndOff)
+        if (tablet.DndShow is bool show)
         {
-            config.DoNotDisturb.Enabled = false;
+            config.DoNotDisturb.Enabled = show;
         }
         if (!string.IsNullOrWhiteSpace(tablet.DndSchedule))
         {
@@ -255,8 +255,16 @@ public sealed class TabletEntry
     /// <summary>Own "Nicht stören" schedule of this tablet; empty = the shared one.</summary>
     public string? DndSchedule { get; set; }
 
-    /// <summary>No "Nicht stören" on this tablet.</summary>
-    public bool DndOff { get; set; }
+    /// <summary>"Nicht stören" on this tablet: true = show, false = hide, null = as set for all (<see cref="SetupProfile.DndEnabled"/>).</summary>
+    public bool? DndShow { get; set; }
+
+    /// <summary>Older profiles: "NS aus" ticked.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DndOff
+    {
+        get => false;
+        set { if (value) DndShow ??= false; }
+    }
 
     /// <summary>adb serial: "host:port".</summary>
     [JsonIgnore]
