@@ -207,6 +207,19 @@ jobs:
     needs: [version, test, windows, admin, android]
     runs-on: ubuntu-latest
     steps:
+      # Ganze Historie samt Tags für die Release-Notizen
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Release-Notizen erzeugen
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 build/release-notes.py "$VERSION" "$REPO" "$GITHUB_SHA" > release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/download-artifact@v8
         with:
           name: windows-exe
@@ -248,7 +261,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: SIP-Intercom ${{ needs.version.outputs.version }}
           prerelease: ${{ needs.version.outputs.prerelease }}
-          generate_release_notes: true
+          body_path: release-notes.md
           fail_on_unmatched_files: false
           files: |
             publish/SipIntercom.exe

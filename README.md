@@ -444,6 +444,11 @@ Repository-Secrets `ANDROID_KEYSTORE` (Keystore als Base64, Alias
 `sipintercom`) und `ANDROID_KEYSTORE_PASSWORD` gesetzt sind. Android installiert ein Update nur, wenn es mit
 demselben Schlüssel signiert ist: den Keystore deshalb sicher aufbewahren und nie austauschen.
 
+Den Release-Text schreibt `build/release-notes.py`: alle Commits seit dem letzten Release (bei einer stabilen Version
+seit der letzten stabilen), nach Windows-App, Android-App, Admin-Tool, „Alle Apps“ (nur gemeinsamer Code) und „Build
+und Doku“ sortiert, je mit der ersten Zeile der Commit-Nachricht. Gute Changelogs brauchen also aussagekräftige erste
+Zeilen. Vorschau lokal: `python3 build/release-notes.py 1.0.0`.
+
 ## Lizenzen
 
 Verwendet [SIPSorcery](https://github.com/sipsorcery-org/sipsorcery) (BSD-3-Clause) und
