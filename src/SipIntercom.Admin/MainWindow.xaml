@@ -52,6 +52,7 @@
                 <MenuItem Header="Profil _speichern unter …" Click="OnSaveProfile" />
                 <Separator />
                 <MenuItem Header="_Windows-Vorgaben erstellen …" Click="OnWindowsFiles" />
+                <MenuItem Header="Windows-_EXE mit Vorgaben versehen …" Click="OnStampExe" />
                 <Separator />
                 <MenuItem Header="_Beenden" Click="OnExit" />
             </MenuItem>

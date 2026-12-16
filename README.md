@@ -275,6 +275,14 @@ Windows-App in einen Ordner: `policy.json` (nach `%ProgramData%\SipIntercom`), d
 Vorlage, bei der die Einrichtung nur noch Nebenstelle und Passwort fragt. Mit *Werte festlegen* sind die Werte
 festgelegt (`Enforced`), sonst nur vorbelegt (`Defaults`).
 
+**EXE mit Vorgaben:** *Datei → Windows-EXE mit Vorgaben versehen …* hängt dieselben Einstellungen (Anlage,
+Update-Quelle usw.) an `SipIntercom.exe` an. Gewählt wird ein Ordner mit `SipIntercom.exe` und `version.json` aus dem
+Release, am besten gleich der Update-Ordner; die `version.json` bekommt die neue Prüfsumme, APK-Einträge bleiben. Jede
+Kopie dieser EXE kennt dann Anlage und Update-Server, die Einrichtung fragt nur noch Nebenstelle und Passwort, und
+Updates aus dem Ordner behalten die Vorgaben. Nach jedem neuen Release wiederholen: Die EXE auf GitHub enthält
+absichtlich keine Vorgaben (das Repo ist öffentlich). Die angehängten Werte haben die niedrigste Priorität;
+`policy.json` und Registry gehen vor.
+
 **Ferndiagnose:** *Status abfragen* zeigt je Tablet Version, Anmeldung an der Anlage, letzten Fehler, Geräteeigentümer,
 Kiosk und Rechte. *Ausgewähltes holen* legt je nach Auswahl Status, App-Logs, Systemprotokoll (logcat) und
 ein Bildschirmfoto nach `Dokumente\SipIntercom-Diagnose\<Zeit>\<IP>` und öffnet den Ordner. Beides gilt für die ausgewählten Tablets, sonst für alle.

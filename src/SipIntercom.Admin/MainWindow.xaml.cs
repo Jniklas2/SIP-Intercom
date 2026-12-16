@@ -488,6 +488,41 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Appends the Windows settings to SipIntercom.exe in a folder from the release (or the update folder) and
+    /// fixes version.json, so that every copy of the exe knows the PBX and the update source, updates included.
+    /// </summary>
+    private void OnStampExe(object sender, RoutedEventArgs e)
+    {
+        WindowsFiles files;
+        try
+        {
+            files = Read().BuildWindowsFiles();
+        }
+        catch (ConfigException ex)
+        {
+            MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Ordner mit SipIntercom.exe und version.json aus dem Release (z. B. der Update-Ordner)",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var version = EmbeddedDefaults.StampUpdateFolder(dialog.FolderName, files.PolicyJson);
+            Write($"SipIntercom.exe {version} in {dialog.FolderName} mit Vorgaben versehen, version.json angepasst.");
+            Write("  Die EXE kennt jetzt Anlage und Update-Quelle; bei der Einrichtung fehlen nur Nebenstelle und Passwort.");
+            Write("  Nach jedem neuen Release wiederholen (die EXE von GitHub enthält keine Vorgaben).");
+        }
+        catch (Exception ex) when (ex is ConfigException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            MessageBox.Show(this, ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private async Task<Adb?> GetAdbAsync(CancellationToken ct)
     {
         var adb = Adb.Find();

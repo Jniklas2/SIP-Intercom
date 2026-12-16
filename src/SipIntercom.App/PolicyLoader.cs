@@ -4,7 +4,8 @@ using SipIntercom.Core;
 namespace SipIntercom.App;
 
 /// <summary>
-/// Reads the administrator settings: <c>%ProgramData%\SipIntercom\policy.json</c>, then
+/// Reads the administrator settings: those appended to the exe by the admin tool (lowest priority), then
+/// <c>%ProgramData%\SipIntercom\policy.json</c>, then
 /// <c>HKCU\Software\Policies\SipIntercom</c>, then <c>HKLM\Software\Policies\SipIntercom</c> (highest priority).
 /// </summary>
 public static class PolicyLoader
@@ -12,10 +13,11 @@ public static class PolicyLoader
     /// <summary>Throws <see cref="ConfigException"/> if a source is broken.</summary>
     public static ConfigPolicy Load()
     {
+        var embedded = EmbeddedDefaults.Load(Environment.ProcessPath);
         var file = ConfigPolicy.LoadFile(ConfigPolicy.DefaultFilePath);
         var user = FromRegistry(Registry.CurrentUser, "HKCU");
         var machine = FromRegistry(Registry.LocalMachine, "HKLM");
-        return ConfigPolicy.Combine(file, user, machine);
+        return ConfigPolicy.Combine(embedded, file, user, machine);
     }
 
     private static ConfigPolicy FromRegistry(RegistryKey hive, string hiveName)
