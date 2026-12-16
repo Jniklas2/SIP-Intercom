@@ -67,6 +67,26 @@ public static class DeviceOwner
         manager.SetKeyguardDisabled(admin, on); // false if the device has a screen lock PIN; then it stays
     }
 
+    /// <summary>
+    /// Sets date, time and (if given) time zone, e.g. from the admin tool's PC. Only as device owner; switches the
+    /// automatic time off, because Android refuses a manual time otherwise. Returns false if not possible.
+    /// </summary>
+    public static bool SetClock(Context context, DateTimeOffset time, string? timeZone)
+    {
+        var manager = Manager(context);
+        if (manager == null || !IsDeviceOwner(context)) return false;
+        var admin = Admin(context);
+#pragma warning disable CA1422 // AUTO_TIME via setGlobalSetting: deprecated from Android 11, fine on the Android 10 tablets
+        manager.SetGlobalSetting(admin, global::Android.Provider.Settings.Global.AutoTime, "0");
+        if (!string.IsNullOrWhiteSpace(timeZone))
+        {
+            manager.SetGlobalSetting(admin, global::Android.Provider.Settings.Global.AutoTimeZone, "0");
+            manager.SetTimeZone(admin, timeZone);
+        }
+#pragma warning restore CA1422
+        return manager.SetTime(admin, time.ToUnixTimeMilliseconds());
+    }
+
     /// <summary>True if the app should pin itself now.</summary>
     public static bool KioskActive(Context context) => IsDeviceOwner(context) && Prefs.Kiosk(context);
 

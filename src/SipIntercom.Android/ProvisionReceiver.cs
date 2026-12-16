@@ -14,6 +14,7 @@ namespace SipIntercom.Android;
 /// <item><c>policy</c>: policy.json, Base64 (UTF-8); <c>--ez clearPolicy true</c> removes the administrator settings.</item>
 /// <item><c>pin</c>: new admin PIN (at least four digits).</item>
 /// <item><c>kiosk</c>, <c>startOnBoot</c>: booleans (<c>--ez</c>).</item>
+/// <item><c>timeMillis</c> (<c>--el</c>, Unix ms) and <c>timeZone</c> (IANA, e.g. Europe/Berlin): set the clock (device owner only).</item>
 /// <item><c>status</c> (<c>--ez</c>): only report the state (version, registration, device owner, …).</item>
 /// <item><c>exportLogs</c> (<c>--ez</c>): copy the logs to the app's shared folder, so adb can pull them.</item>
 /// </list>
@@ -71,6 +72,15 @@ public sealed class ProvisionReceiver : BroadcastReceiver
                 done.Add("Autostart " + (Prefs.StartOnBoot(context) ? "an" : "aus"));
             }
 
+            if (intent.HasExtra("timeMillis"))
+            {
+                var time = DateTimeOffset.FromUnixTimeMilliseconds(intent.GetLongExtra("timeMillis", 0));
+                var zone = intent.GetStringExtra("timeZone");
+                done.Add(DeviceOwner.SetClock(context, time, zone)
+                    ? "Uhrzeit" + (string.IsNullOrEmpty(zone) ? "" : " (" + zone + ")")
+                    : "Uhrzeit nicht gesetzt (nur als Geräteeigentümer)");
+            }
+
             if (done.Count > 0)
             {
                 DeviceOwner.Apply(context, logger);
@@ -119,6 +129,10 @@ public sealed class ProvisionReceiver : BroadcastReceiver
             lines.Add("Video: " + (service.VideoAvailable ? "Hardware-Decoder vorhanden" : "kein Decoder"));
             lines.Add("Diagnose-Log: " + (config?.Logging.Verbose == true ? "an" : "aus"));
         }
+        var ntp = global::Android.Provider.Settings.Global.GetString(context.ContentResolver, "ntp_server");
+        var auto = global::Android.Provider.Settings.Global.GetInt(context.ContentResolver, global::Android.Provider.Settings.Global.AutoTime, 1) == 1;
+        lines.Add($"Uhrzeit: {DateTime.Now:dd.MM.yyyy HH:mm:ss} ({Java.Util.TimeZone.Default!.ID}), " +
+                  (auto ? "automatisch" + (string.IsNullOrEmpty(ntp) ? "" : " über " + ntp) : "von Hand gestellt"));
         lines.Add("Nicht stören: " + (!IntercomService.Dnd.Allowed ? "abgeschaltet" : IntercomService.Dnd.Describe() ?? "aus"));
         lines.Add("Geräteeigentümer: " + (DeviceOwner.IsDeviceOwner(context) ? "ja" : "nein") +
                   ", Kiosk: " + (DeviceOwner.KioskActive(context) ? "an" : "aus") +

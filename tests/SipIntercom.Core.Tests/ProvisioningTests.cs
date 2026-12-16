@@ -149,6 +149,52 @@ public sealed class ProvisioningTests
     }
 
     [Fact]
+    public async Task Clock_and_time_server_are_set()
+    {
+        var adb = new FakeAdb();
+        var time = new DateTimeOffset(2026, 12, 16, 10, 0, 0, TimeSpan.Zero);
+        var provisioner = new TabletProvisioner(adb.Run, _ => { }) { Clock = () => time, TimeZone = () => "Europe/Berlin" };
+        var profile = Profile();
+        profile.NtpServer = "ntp.firma.local";
+
+        await provisioner.RunAsync(profile, profile.Tablets[0], CancellationToken.None);
+
+        var broadcast = adb.Calls.Single(c => c.Contains("broadcast")).ToList();
+        Assert.Equal(time.ToUnixTimeMilliseconds().ToString(), broadcast[broadcast.IndexOf("timeMillis") + 1]);
+        Assert.Equal("Europe/Berlin", broadcast[broadcast.IndexOf("timeZone") + 1]);
+        var commands = adb.Calls.Select(c => string.Join(' ', c)).ToList();
+        int ntp = commands.IndexOf("-s 10.0.5.20:5555 shell settings put global ntp_server ntp.firma.local");
+        Assert.True(ntp > commands.FindIndex(c => c.Contains("broadcast")), "NTP after the manual time");
+        Assert.Contains("-s 10.0.5.20:5555 shell settings put global auto_time 1", commands);
+    }
+
+    [Fact]
+    public async Task Without_clock_and_server_nothing_is_sent()
+    {
+        var adb = new FakeAdb();
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+        var profile = Profile();
+        profile.SetClock = false;
+
+        await provisioner.RunAsync(profile, profile.Tablets[0], CancellationToken.None);
+
+        Assert.DoesNotContain("timeMillis", adb.Calls.Single(c => c.Contains("broadcast")));
+        Assert.Contains(adb.Calls, c => string.Join(' ', c).EndsWith("settings delete global ntp_server"));
+        Assert.DoesNotContain(adb.Calls, c => string.Join(' ', c).Contains("auto_time"));
+    }
+
+    [Theory]
+    [InlineData("ntp.firma.local; reboot")]
+    [InlineData("ntp server")]
+    [InlineData("$(id)")]
+    public void Bad_time_server_is_refused(string server)
+    {
+        var profile = Profile();
+        profile.NtpServer = server;
+        Assert.Throws<ConfigException>(() => profile.BuildConfig(profile.Tablets[0]));
+    }
+
+    [Fact]
     public async Task Existing_device_owner_and_newer_app_are_fine()
     {
         var adb = new FakeAdb { Owner = true, InstallOutput = "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]" };

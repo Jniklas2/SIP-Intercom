@@ -51,6 +51,12 @@ public sealed class SetupProfile
     /// <summary>"Nicht stören" available on the tablets (each can switch it off with <see cref="TabletEntry.DndOff"/>).</summary>
     public bool DndEnabled { get; set; } = true;
 
+    /// <summary>Set the tablet's date, time and time zone from this PC (device owner only).</summary>
+    public bool SetClock { get; set; } = true;
+
+    /// <summary>Time server for the tablets (host name or IP); empty = Android's default.</summary>
+    public string? NtpServer { get; set; }
+
     /// <summary>Start after the tablet booted.</summary>
     public bool StartOnBoot { get; set; } = true;
 
@@ -141,12 +147,20 @@ public sealed class SetupProfile
             config.DoNotDisturb.Schedule = tablet.DndSchedule.Trim();
         }
         config.Validate();
+        if (!string.IsNullOrWhiteSpace(NtpServer) && !IsHostName(NtpServer.Trim()))
+        {
+            throw new ConfigException("NTP-Server: bitte nur einen Hostnamen oder eine IP-Adresse eintragen, z. B. ntp.firma.local.");
+        }
         if (!string.IsNullOrWhiteSpace(AdminPin) && (AdminPin.Trim().Length < MinPinLength || !AdminPin.Trim().All(char.IsAsciiDigit)))
         {
             throw new ConfigException($"Die Admin-PIN muss aus mindestens {MinPinLength} Ziffern bestehen.");
         }
         return config;
     }
+
+    /// <summary>Host name, IPv4 or IPv6 address; nothing a shell would interpret.</summary>
+    internal static bool IsHostName(string text) =>
+        text.Length is > 0 and <= 253 && text.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or ':' or '[' or ']');
 
     /// <summary>The shared settings without extension and password, checked except for those.</summary>
     private IntercomConfig BuildShared(bool android)

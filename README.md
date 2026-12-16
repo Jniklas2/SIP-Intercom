@@ -251,7 +251,9 @@ nur vom Admin-PC aus erlauben und die Tablets in ein eigenes Netz legen.
 
 Je Tablet: verbinden (fragt das Tablet *USB-Debugging zulassen?*, bestätigen; der Dnake A416 fragt nicht), App installieren bzw.
 aktualisieren, Geräteeigentümer setzen, „Über anderen Apps einblenden“, Mikrofon und Akku-Ausnahme erteilen,
-Einstellungen, Vorgaben, PIN und Kiosk-Modus übertragen und die App öffnen. Mit *Eingetragene Werte festlegen* sind
+Einstellungen, Vorgaben, PIN und Kiosk-Modus übertragen, Datum, Uhrzeit und Zeitzone vom Admin-PC übernehmen
+(als Geräteeigentümer; abschaltbar) und optional einen NTP-Server eintragen, nach dem das Tablet die Uhr selbst
+nachstellt. Zum Schluss öffnet sich die App. Mit *Eingetragene Werte festlegen* sind
 alle Werte am Tablet gesperrt. Das lässt sich jederzeit wiederholen, z. B. nach einem Passwortwechsel.
 
 Das Tool setzt alle Optionen der App: neben Anlage und Tür auch Anmeldedauer, Keep-Alive, DTMF-Tondauer, Klingelton,

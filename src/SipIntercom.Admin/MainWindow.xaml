@@ -163,6 +163,17 @@
                         </StackPanel>
                     </GroupBox>
 
+                    <GroupBox Header="Uhrzeit">
+                        <StackPanel>
+                            <CheckBox x:Name="SetClock" Content="Datum, Uhrzeit und Zeitzone vom PC übernehmen"
+                                      ToolTip="Setzt beim Einrichten die Uhr des Tablets auf die dieses PCs (nur als Geräteeigentümer)." />
+                            <DockPanel ToolTip="Optional, Zeitserver im Netz (Hostname oder IP). Das Tablet stellt die Uhr dann selbst nach. Leer = Android-Standard.">
+                                <TextBlock Style="{StaticResource Label}" Text="NTP-Server" Width="90" />
+                                <TextBox x:Name="NtpServer" />
+                            </DockPanel>
+                        </StackPanel>
+                    </GroupBox>
+
                     <GroupBox Header="Nicht stören">
                         <StackPanel>
                             <CheckBox x:Name="DndEnabled" Content="Auf den Tablets anbieten"

@@ -33,6 +33,20 @@ public sealed class TabletProvisioner
 
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
 
+    /// <summary>The time sent to the tablet (this PC's clock).</summary>
+    public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
+
+    /// <summary>The time zone sent to the tablet (IANA id, e.g. Europe/Berlin), or null.</summary>
+    public Func<string?> TimeZone { get; init; } = LocalIanaTimeZone;
+
+    /// <summary>This PC's time zone as IANA id (Windows ids are converted).</summary>
+    public static string? LocalIanaTimeZone()
+    {
+        var local = TimeZoneInfo.Local;
+        if (local.HasIanaId) return local.Id;
+        return TimeZoneInfo.TryConvertWindowsIdToIanaId(local.Id, out var iana) ? iana : null;
+    }
+
     public TabletProvisioner(AdbRunner adb, Action<string> log)
     {
         _adb = adb;
@@ -110,6 +124,15 @@ public sealed class TabletProvisioner
             {
                 args.AddRange(["--es", "pin", profile.AdminPin.Trim()]);
             }
+            if (profile.SetClock)
+            {
+                // Taken right before sending, so the tablet is off by at most the time adb needs.
+                args.AddRange(["--el", "timeMillis", Clock().ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+                if (TimeZone() is { } zone && zone.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '_' or '-' or '+'))
+                {
+                    args.AddRange(["--es", "timeZone", zone]);
+                }
+            }
             var broadcast = await Shell(serial, ct, args.ToArray());
             var (ok, message) = ParseBroadcastResult(broadcast.Output);
             if (!ok)
@@ -117,6 +140,17 @@ public sealed class TabletProvisioner
                 throw new ProvisioningException(message);
             }
             _log(message);
+
+            if (!string.IsNullOrWhiteSpace(profile.NtpServer))
+            {
+                _log("Zeitserver " + profile.NtpServer.Trim() + " …");
+                await Shell(serial, ct, "settings", "put", "global", "ntp_server", profile.NtpServer.Trim());
+                await Shell(serial, ct, "settings", "put", "global", "auto_time", "1");
+            }
+            else
+            {
+                await Shell(serial, ct, "settings", "delete", "global", "ntp_server");
+            }
 
             await Shell(serial, ct, "am", "start", "-n", MainComponent);
             return warnings.Count == 0 ? "Fertig" : "Fertig (" + string.Join(", ", warnings) + ")";

@@ -61,6 +61,8 @@ public partial class MainWindow : Window
         RingtoneFile.Text = p.RingtoneFile ?? "";
         StartOnBoot.IsChecked = p.StartOnBoot;
         DndEnabled.IsChecked = p.DndEnabled;
+        SetClock.IsChecked = p.SetClock;
+        NtpServer.Text = p.NtpServer ?? "";
         DndSchedule.Text = p.DndSchedule ?? "";
         DndMode.SelectedIndex = p.DndMode == DoNotDisturbMode.Reject ? 1 : 0;
         Verbose.IsChecked = p.Verbose;
@@ -99,6 +101,8 @@ public partial class MainWindow : Window
             RingtoneFile = string.IsNullOrWhiteSpace(RingtoneFile.Text) ? null : RingtoneFile.Text.Trim(),
             StartOnBoot = StartOnBoot.IsChecked == true,
             DndEnabled = DndEnabled.IsChecked == true,
+            SetClock = SetClock.IsChecked == true,
+            NtpServer = string.IsNullOrWhiteSpace(NtpServer.Text) ? null : NtpServer.Text.Trim(),
             DndSchedule = string.IsNullOrWhiteSpace(DndSchedule.Text) ? null : DndSchedule.Text.Trim(),
             DndMode = DndMode.SelectedIndex == 1 ? DoNotDisturbMode.Reject : DoNotDisturbMode.Silent,
             Verbose = Verbose.IsChecked == true,
