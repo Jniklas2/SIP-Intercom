@@ -232,7 +232,8 @@ adb shell dpm set-device-owner io.github.jniklas2.sipintercom/.AdminReceiver
 Als Geräteeigentümer erteilt sich die App außerdem das Mikrofon-Recht selbst und bleibt fest der Startbildschirm.
 Dazu kommt der **Kiosk-Modus** (Standard an, abschaltbar in den Admin-Einstellungen): Die App fixiert sich, Home- und
 Übersicht-Taste, Statusleiste, Benachrichtigungen und Sperrbildschirm sind gesperrt, die Android-Einstellungen also
-nicht mehr erreichbar. Wer an das System muss, öffnet die Admin-Einstellungen (langer Druck auf den Titel, PIN) und
+nicht mehr erreichbar. Navigations- und Statusleiste sind dabei ausgeblendet (Wischen vom Rand zeigt sie kurz, ihre
+Tasten tun aber nichts). Wer an das System muss, öffnet die Admin-Einstellungen (langer Druck auf den Titel, PIN) und
 schaltet den Kiosk-Modus vorübergehend ab.
 Aufheben lässt sich das nur in den Admin-Einstellungen (*Geräteeigentümer entfernen*) oder durch Zurücksetzen auf
 Werkseinstellungen.
@@ -276,6 +277,10 @@ festgelegt (`Enforced`), sonst nur vorbelegt (`Defaults`).
 Kiosk und Rechte. *Ausgewähltes holen* legt je nach Auswahl Status, App-Logs, Systemprotokoll (logcat) und
 ein Bildschirmfoto nach `Dokumente\SipIntercom-Diagnose\<Zeit>\<IP>` und öffnet den Ordner. Beides gilt für die ausgewählten Tablets, sonst für alle.
 Für mehr Details vorher *Diagnose-Log* (und bei Bedarf *Alle SIP-Nachrichten*) einschalten und neu einrichten.
+
+**Rechtsklick in der Liste** ändert an den ausgewählten Tablets sofort etwas, ohne das Profil anzufassen: Kiosk-Modus
+aus/an, Einstellungen ein-/ausblenden, App neu starten, Gerät neu starten (mit Rückfrage), Status abfragen. Das gilt
+bis zum nächsten *Einrichten*, das die Werte aus dem Profil wieder setzt.
 
 Die Liste wird in `%APPDATA%\SipIntercom\admin-profile.json` gespeichert und lässt sich als Profil exportieren.
 Beides enthält die SIP-Passwörter und die PIN im Klartext, also nur auf dem Admin-PC ablegen.

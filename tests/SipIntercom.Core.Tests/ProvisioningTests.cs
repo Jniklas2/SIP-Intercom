@@ -290,6 +290,43 @@ public sealed class ProvisioningTests
         }
     }
 
+    [Theory]
+    [InlineData(QuickChange.KioskOff, "kiosk", "false")]
+    [InlineData(QuickChange.ShowSettings, "allowSettings", "true")]
+    public async Task Quick_changes_send_only_that_setting(QuickChange change, string extra, string value)
+    {
+        var adb = new FakeAdb { BroadcastOutput = "Broadcast completed: result=-1, data=\"OK: Kiosk aus; Geräteeigentümer\"" };
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+
+        var answer = await provisioner.ApplyQuickChangeAsync(Profile().Tablets[0], change, CancellationToken.None);
+
+        Assert.Equal("Kiosk aus", answer);
+        var broadcast = adb.Calls.Single(c => c.Contains("broadcast")).ToList();
+        Assert.Equal(value, broadcast[broadcast.IndexOf(extra) + 1]);
+        Assert.DoesNotContain("config", broadcast);
+        Assert.Equal("disconnect", adb.Calls[^1][0]);
+    }
+
+    [Fact]
+    public async Task Restart_stops_and_opens_the_app()
+    {
+        var adb = new FakeAdb();
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+        await provisioner.ApplyQuickChangeAsync(Profile().Tablets[0], QuickChange.RestartApp, CancellationToken.None);
+        var commands = adb.Calls.Select(c => string.Join(' ', c)).ToList();
+        Assert.True(commands.FindIndex(c => c.Contains("force-stop")) < commands.FindIndex(c => c.Contains("am start")));
+    }
+
+    [Fact]
+    public async Task Reboot_restarts_the_tablet()
+    {
+        var adb = new FakeAdb();
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+        var answer = await provisioner.ApplyQuickChangeAsync(Profile().Tablets[0], QuickChange.RebootDevice, CancellationToken.None);
+        Assert.Equal("startet neu", answer);
+        Assert.Contains(adb.Calls, c => c.SequenceEqual(new[] { "-s", "10.0.5.20:5555", "reboot" }));
+    }
+
     [Fact]
     public async Task Old_app_without_status_reports_its_version()
     {

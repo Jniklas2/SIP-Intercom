@@ -253,6 +253,55 @@ public partial class MainWindow : Window
         Write($"Fertig: {ok} von {rows.Count} Tablets eingerichtet.");
     }
 
+    /// <summary>A right click selects the row under the mouse, unless it is part of the selection already.</summary>
+    private void OnTabletRightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var element = e.OriginalSource as DependencyObject;
+        while (element != null && element is not System.Windows.Controls.DataGridRow)
+        {
+            element = System.Windows.Media.VisualTreeHelper.GetParent(element);
+        }
+        if (element is System.Windows.Controls.DataGridRow { Item: TabletRow row } && !Tablets.SelectedItems.Contains(row))
+        {
+            Tablets.SelectedItems.Clear();
+            Tablets.SelectedItem = row;
+        }
+    }
+
+    private void OnQuickStatus(object sender, RoutedEventArgs e) => _ = DiagnoseAsync(collect: false);
+
+    /// <summary>
+    /// Changes one thing on the selected tablets at once. The profile stays as it is, so the next "Einrichten"
+    /// puts its values back.
+    /// </summary>
+    private async void OnQuickChange(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.MenuItem { Tag: string tag } item
+            || !Enum.TryParse<QuickChange>(tag, out var change))
+        {
+            return;
+        }
+        Tablets.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true);
+        var rows = Tablets.SelectedItems.OfType<TabletRow>().Where(r => !string.IsNullOrWhiteSpace(r.Address)).ToList();
+        if (rows.Count == 0)
+        {
+            MessageBox.Show(this, "Bitte zuerst ein Tablet auswählen.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (change == QuickChange.RebootDevice
+            && MessageBox.Show(this, $"{rows.Count} Tablet(s) jetzt neu starten?", Title, MessageBoxButton.YesNo,
+                   MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var label = item.Header?.ToString() ?? tag;
+        await ForEachTabletAsync(rows, label + " …", async (provisioner, row, ct) =>
+        {
+            row.Status = await provisioner.ApplyQuickChangeAsync(row.ToEntry(), change, ct);
+        });
+    }
+
     private void OnStatus(object sender, RoutedEventArgs e) => _ = DiagnoseAsync(collect: false);
 
     private void OnDiagnostics(object sender, RoutedEventArgs e) => _ = DiagnoseAsync(collect: true);

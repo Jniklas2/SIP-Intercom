@@ -161,6 +161,51 @@ public sealed class TabletProvisioner
         }
     }
 
+    /// <summary>
+    /// Changes something on the tablet at once, without a full set-up (e.g. kiosk mode off for a moment). The next
+    /// "Einrichten" puts the profile's values back. Returns the app's answer.
+    /// </summary>
+    public async Task<string> ApplyQuickChangeAsync(TabletEntry tablet, QuickChange change, CancellationToken ct)
+    {
+        var serial = tablet.Serial;
+        await ConnectAsync(serial, ct);
+        try
+        {
+            if (change == QuickChange.RebootDevice)
+            {
+                _log("Tablet wird neu gestartet …");
+                var reboot = await _adb(["-s", serial, "reboot"], ct);
+                if (!reboot.Ok) throw new ProvisioningException("Neustart fehlgeschlagen: " + reboot.Output.Trim());
+                return "startet neu";
+            }
+            if (change == QuickChange.RestartApp)
+            {
+                _log("App wird neu gestartet …");
+                await Shell(serial, ct, "am", "force-stop", Package);
+                await Shell(serial, ct, "am", "start", "-n", MainComponent);
+                return "App neu gestartet";
+            }
+
+            var (extra, value) = change switch
+            {
+                QuickChange.KioskOn => ("kiosk", "true"),
+                QuickChange.KioskOff => ("kiosk", "false"),
+                QuickChange.ShowSettings => ("allowSettings", "true"),
+                QuickChange.HideSettings => ("allowSettings", "false"),
+                _ => throw new ArgumentOutOfRangeException(nameof(change)),
+            };
+            var result = await Shell(serial, ct, "am", "broadcast", "-f", BroadcastFlags, "-n", ProvisionComponent, "--ez", extra, value);
+            var (ok, message) = ParseBroadcastResult(result.Output);
+            if (!ok) throw new ProvisioningException(message);
+            _log(message);
+            return message.StartsWith("OK: ", StringComparison.Ordinal) ? message[4..].Split(';')[0] : message;
+        }
+        finally
+        {
+            await _adb(["disconnect", serial], CancellationToken.None);
+        }
+    }
+
     /// <summary>Asks the app for its state (version, registration, device owner, …); returns it as text.</summary>
     public async Task<string> QueryStatusAsync(TabletEntry tablet, CancellationToken ct)
     {
@@ -347,6 +392,17 @@ public sealed class TabletProvisioner
         var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return lines.Length == 0 ? "(keine Ausgabe)" : lines[^1];
     }
+}
+
+/// <summary>Quick changes from the tablet list's context menu.</summary>
+public enum QuickChange
+{
+    KioskOn,
+    KioskOff,
+    ShowSettings,
+    HideSettings,
+    RestartApp,
+    RebootDevice,
 }
 
 /// <summary>What "Logs holen" fetches from a tablet.</summary>

@@ -60,6 +60,19 @@ public static class AdminPolicy
         File.Move(temp, path, overwrite: true);
     }
 
+    /// <summary>Shows or hides "Einstellungen", keeping the fixed values (e.g. for a moment from the admin tool).</summary>
+    public static void SetAllowSettings(Context context, bool allow)
+    {
+        var path = PolicyPath(context);
+        var root = File.Exists(path)
+            ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path), null,
+                  new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true }) as System.Text.Json.Nodes.JsonObject
+            : null;
+        root ??= new System.Text.Json.Nodes.JsonObject();
+        root["AllowSettings"] = allow;
+        SaveJson(context, root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+    }
+
     /// <summary>Start after booting: fixed by the administrator, otherwise the device setting.</summary>
     public static bool StartOnBoot(Context context) => Load(context).EnforcedAutostart ?? Prefs.StartOnBoot(context);
 

@@ -15,6 +15,7 @@ namespace SipIntercom.Android;
 /// <item><c>pin</c>: new admin PIN (at least four digits).</item>
 /// <item><c>kiosk</c>, <c>startOnBoot</c>: booleans (<c>--ez</c>).</item>
 /// <item><c>timeMillis</c> (<c>--el</c>, Unix ms) and <c>timeZone</c> (IANA, e.g. Europe/Berlin): set the clock (device owner only).</item>
+/// <item><c>allowSettings</c> (<c>--ez</c>): show or hide "Einstellungen" without touching the other administrator settings.</item>
 /// <item><c>status</c> (<c>--ez</c>): only report the state (version, registration, device owner, …).</item>
 /// <item><c>exportLogs</c> (<c>--ez</c>): copy the logs to the app's shared folder, so adb can pull them.</item>
 /// </list>
@@ -72,6 +73,12 @@ public sealed class ProvisionReceiver : BroadcastReceiver
                 done.Add("Autostart " + (Prefs.StartOnBoot(context) ? "an" : "aus"));
             }
 
+            if (intent.HasExtra("allowSettings"))
+            {
+                bool allow = intent.GetBooleanExtra("allowSettings", true);
+                AdminPolicy.SetAllowSettings(context, allow);
+                done.Add("Einstellungen " + (allow ? "sichtbar" : "ausgeblendet"));
+            }
             if (intent.HasExtra("timeMillis"))
             {
                 var time = DateTimeOffset.FromUnixTimeMilliseconds(intent.GetLongExtra("timeMillis", 0));

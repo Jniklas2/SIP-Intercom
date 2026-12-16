@@ -224,16 +224,37 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         {
             Toast.MakeText(this, "Kiosk-Modus: " + ex.Message, ToastLength.Long)!.Show();
         }
+        HideSystemBars(wanted);
         return wanted;
     }
 
     /// <summary>
-    /// Called by the admin settings after the kiosk switch changed: releases the pinning at once; switching it on
-    /// takes effect when this screen is in front again (OnResume).
+    /// In kiosk mode the navigation and status bar are hidden (immersive). A swipe from the edge shows them for a
+    /// moment; their buttons do nothing while the app is pinned.
+    /// </summary>
+    private void HideSystemBars(bool hide)
+    {
+#pragma warning disable CA1422, CS0618 // the WindowInsetsController replacement needs Android 11
+        const SystemUiFlags Hidden = SystemUiFlags.HideNavigation | SystemUiFlags.Fullscreen | SystemUiFlags.ImmersiveSticky
+            | SystemUiFlags.LayoutHideNavigation | SystemUiFlags.LayoutFullscreen | SystemUiFlags.LayoutStable;
+        var decor = Window?.DecorView;
+        if (decor != null) decor.SystemUiVisibility = (StatusBarVisibility)(hide ? Hidden : SystemUiFlags.Visible);
+#pragma warning restore CA1422, CS0618
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus) HideSystemBars(DeviceOwner.KioskActive(this)); // dialogs and the keyboard bring them back
+    }
+
+    /// <summary>
+    /// Called after the kiosk switch changed (admin settings or admin tool): releases the pinning at once; switching
+    /// it on takes effect at once if this screen is in front, otherwise when it is in front again (OnResume).
     /// </summary>
     public static void KioskChanged()
     {
-        if (_current != null && !DeviceOwner.KioskActive(_current)) _current.ApplyKiosk();
+        if (_current != null && (IsInFront || !DeviceOwner.KioskActive(_current))) _current.ApplyKiosk();
     }
 
     private static MainActivity? _current;

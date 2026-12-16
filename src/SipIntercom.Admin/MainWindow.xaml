@@ -241,11 +241,30 @@
 
                 <TextBlock Grid.Row="0" Style="{StaticResource Hint}">
                     Je Tablet IP-Adresse (adb übers Netzwerk, Port 5555), Nebenstelle und Passwort. Fragt ein Tablet
-                    „USB-Debugging zulassen?“, bitte bestätigen (der Dnake A416 fragt nicht).
+                    „USB-Debugging zulassen?“, bitte bestätigen (der Dnake A416 fragt nicht). Rechtsklick: vorübergehend
+                    Kiosk/Einstellungen umschalten, App oder Gerät neu starten.
                 </TextBlock>
 
                 <DataGrid Grid.Row="1" x:Name="Tablets" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True"
-                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Extended">
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Extended"
+                          PreviewMouseRightButtonDown="OnTabletRightClick">
+                    <DataGrid.ContextMenu>
+                        <ContextMenu x:Name="QuickMenu">
+                            <MenuItem Header="Vorübergehend ändern (bis zum nächsten Einrichten)" IsEnabled="False" />
+                            <Separator />
+                            <MenuItem Header="Kiosk-Modus aus" Tag="KioskOff" Click="OnQuickChange" />
+                            <MenuItem Header="Kiosk-Modus an" Tag="KioskOn" Click="OnQuickChange" />
+                            <Separator />
+                            <MenuItem Header="Einstellungen einblenden" Tag="ShowSettings" Click="OnQuickChange" />
+                            <MenuItem Header="Einstellungen ausblenden" Tag="HideSettings" Click="OnQuickChange" />
+                            <Separator />
+                            <MenuItem Header="App neu starten" Tag="RestartApp" Click="OnQuickChange" />
+                            <MenuItem Header="Gerät neu starten" Tag="RebootDevice" Click="OnQuickChange" />
+                            <Separator />
+                            <MenuItem Header="Status abfragen" Click="OnQuickStatus" />
+                            <MenuItem Header="Einrichten" Click="OnRunSelected" />
+                        </ContextMenu>
+                    </DataGrid.ContextMenu>
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="IP-Adresse" Binding="{Binding Address, UpdateSourceTrigger=PropertyChanged}" Width="115" />
                         <DataGridTextColumn Header="Ort / Notiz" Binding="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Width="*" />
