@@ -20,9 +20,15 @@ public partial class MainWindow : Window
     private VideoFrame? _pendingFrame;
     private int _renderScheduled;
 
-    public MainWindow(IntercomPhone phone, IntercomConfig config, bool videoAvailable, DoNotDisturb dnd)
+    private readonly CallToast? _toast;
+    private readonly Action<string> _toastHandler;
+
+    public MainWindow(IntercomPhone phone, IntercomConfig config, bool videoAvailable, DoNotDisturb dnd, CallToast? toast = null)
     {
         InitializeComponent();
+        _toast = toast;
+        _toastHandler = action => Dispatcher.BeginInvoke(() => OnToastAction(action));
+        if (_toast != null) _toast.Activated += _toastHandler;
         _dnd = dnd;
         _dnd.Changed += OnDndChanged;
         // The schedule switches on and off by itself: refresh the display every half minute.
@@ -76,6 +82,11 @@ public partial class MainWindow : Window
     public void CloseForGood()
     {
         _dndTimer.Stop();
+        if (_toast != null)
+        {
+            _toast.Activated -= _toastHandler;
+            _toast.Remove();
+        }
         _dnd.Changed -= OnDndChanged;
         _allowClose = true;
         Close();
@@ -119,15 +130,36 @@ public partial class MainWindow : Window
         AcceptButton.IsEnabled = true;
         RejectButton.IsEnabled = true;
         SetPanel(RingingPanel);
-        BringToFront();
         if (_dnd.IsActive)
         {
-            // "Nicht stören" (silent): show the call, but without ringtone.
+            // "Nicht stören" (silent): no ringtone and the window stays where it is; a Windows notification offers
+            // to answer. Without notifications (switched off) the window comes up as usual.
             CallStatusText.Text = _dnd.Describe() ?? "";
+            if (_toast != null) _toast.Show(caller.DisplayName, _dnd.Describe());
+            else BringToFront();
         }
         else
         {
+            BringToFront();
             _ringtone.Start();
+        }
+    }
+
+    private void OnToastAction(string action)
+    {
+        if (RingingPanel.Visibility != Visibility.Visible) return; // the call is already over
+        switch (action)
+        {
+            case "accept":
+                BringToFront();
+                Accept_Click(this, new RoutedEventArgs());
+                break;
+            case "reject":
+                Reject_Click(this, new RoutedEventArgs());
+                break;
+            default:
+                BringToFront();
+                break;
         }
     }
 
@@ -150,6 +182,7 @@ public partial class MainWindow : Window
     private void ShowCall(CallerInfo caller)
     {
         _ringtone.Stop();
+        _toast?.Remove();
         CallName.Text = caller.DisplayName;
         MuteButton.IsChecked = false;
         DoorButton.IsEnabled = true;
@@ -187,6 +220,7 @@ public partial class MainWindow : Window
     private void ShowIdle(string reason)
     {
         _ringtone.Stop();
+        _toast?.Remove();
         LastEventText.Text = $"{DateTime.Now:HH:mm}  {reason}";
         _lastEventTime = DateTime.UtcNow;
         VideoImage.Source = null;

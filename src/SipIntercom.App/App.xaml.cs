@@ -132,6 +132,9 @@ public partial class App : Application
 
     private string? _lastDnd;
 
+    /// <summary>Windows notification for calls during "Nicht stören"; one for the whole run.</summary>
+    private CallToast? _callToast;
+
     private void ShowDoNotDisturb()
     {
         var state = _dnd.Describe();
@@ -427,7 +430,8 @@ public partial class App : Application
         _dnd.Configure(config.DoNotDisturb);
         phone.DoNotDisturb = _dnd;
         ShowDoNotDisturb();
-        var window = new MainWindow(phone, config, _videoAvailable, _dnd);
+        _callToast ??= new CallToast(_loggerFactory!.CreateLogger("Notification"));
+        var window = new MainWindow(phone, config, _videoAvailable, _dnd, _callToast);
         window.HiddenToTray += OnHiddenToTray;
         phone.RegistrationChanged += (state, detail) => Dispatcher.BeginInvoke(() =>
         {

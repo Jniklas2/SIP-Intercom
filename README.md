@@ -292,7 +292,7 @@ Für mehr Details vorher *Diagnose-Log* (und bei Bedarf *Alle SIP-Nachrichten*) 
 Übersicht ins Protokoll (z. B. „0.4.6 (5×), 0.4.5 (1×)“); per Rechtsklick geht das auch nur für die ausgewählten.
 
 **Rechtsklick in der Liste** ändert an den ausgewählten Tablets sofort etwas, ohne das Profil anzufassen: Kiosk-Modus
-aus/an, Einstellungen ein-/ausblenden, App neu starten, Gerät neu starten (mit Rückfrage), Status abfragen. Das gilt
+aus/an, Einstellungen ein-/ausblenden, App neu starten, Gerät neu starten (mit Rückfrage), sofort nach Updates suchen, Status abfragen. Das gilt
 bis zum nächsten *Einrichten*, das die Werte aus dem Profil wieder setzt.
 
 Die Liste wird in `%APPDATA%\SipIntercom\admin-profile.json` gespeichert und lässt sich als Profil exportieren.
@@ -345,7 +345,9 @@ beendet es. Dazu kommt ein Zeitplan in den Einstellungen (`DoNotDisturb.Schedule
 eine Zeit über Mitternacht gehört zum Tag, an dem sie beginnt. *Ausschalten* während einer geplanten Zeit gilt bis zu
 deren Ende.
 
-`DoNotDisturb.Mode` legt fest, was ein Anruf dann tut: `silent` (Standard) zeigt ihn wie gewohnt, nur ohne Klingelton;
+`DoNotDisturb.Mode` legt fest, was ein Anruf dann tut: `silent` (Standard) zeigt ihn ohne Klingelton (am
+Tablet wie gewohnt; unter Windows kommt das Fenster nicht nach vorn, stattdessen eine stille Windows-Benachrichtigung
+mit *Annehmen* und *Ablehnen*, ein Klick darauf öffnet das Fenster);
 `reject` weist ihn als besetzt ab, angezeigt wird nichts. Beides lässt sich wie alle Einstellungen per Vorgabe
 festlegen; im Admin-Tool gibt es einen gemeinsamen Zeitplan und je Tablet einen eigenen (Spalte *Nicht stören*).
 `DoNotDisturb.Enabled: false` nimmt die Funktion ganz heraus (kein Knopf, kein Zeitplan). Im Admin-Tool gilt

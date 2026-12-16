@@ -17,6 +17,7 @@ namespace SipIntercom.Android;
 /// <item><c>timeMillis</c> (<c>--el</c>, Unix ms) and <c>timeZone</c> (IANA, e.g. Europe/Berlin): set the clock (device owner only).</item>
 /// <item><c>allowSettings</c> (<c>--ez</c>): show or hide "Einstellungen" without touching the other administrator settings.</item>
 /// <item><c>status</c> (<c>--ez</c>): only report the state (version, registration, device owner, …).</item>
+/// <item><c>checkUpdates</c> (<c>--ez</c>): ask the update source at once (as "Nach Updates suchen").</item>
 /// <item><c>exportLogs</c> (<c>--ez</c>): copy the logs to the app's shared folder, so adb can pull them.</item>
 /// </list>
 /// <code>adb shell am broadcast -f 32 -n io.github.jniklas2.sipintercom/.ProvisionReceiver --es config &lt;base64&gt; …</code>
@@ -98,6 +99,10 @@ public sealed class ProvisionReceiver : BroadcastReceiver
                 logger.LogInformation("Set up by the admin tool: {Result}", text);
                 SetResult(Result.Ok, text, null);
             }
+            else if (intent.GetBooleanExtra("checkUpdates", false))
+            {
+                CheckUpdates(logger);
+            }
             else if (intent.GetBooleanExtra("exportLogs", false))
             {
                 SetResult(Result.Ok, ExportLogs(context), null);
@@ -112,6 +117,37 @@ public sealed class ProvisionReceiver : BroadcastReceiver
             logger.LogWarning("Set-up by the admin tool refused: {Message}", ex.Message);
             SetResult(Result.FirstUser, "Fehler: " + ex.Message, null);
         }
+    }
+
+    /// <summary>
+    /// Checks for updates now and answers with the result, or after a few seconds (a broadcast may not take longer)
+    /// with a note that the check goes on.
+    /// </summary>
+    private void CheckUpdates(ILogger logger)
+    {
+        var service = IntercomService.Instance;
+        if (service == null)
+        {
+            SetResult(Result.FirstUser, "Fehler: Der Dienst der App läuft nicht.", null);
+            return;
+        }
+        logger.LogInformation("Update check requested by the admin tool.");
+        var pending = GoAsync()!;
+        var check = service.CheckForUpdatesAsync();
+        _ = Task.Run(async () =>
+        {
+            string text;
+            if (await Task.WhenAny(check, Task.Delay(TimeSpan.FromSeconds(8))) == check)
+            {
+                text = check.IsCompletedSuccessfully ? check.Result : "Prüfung fehlgeschlagen (siehe Log).";
+            }
+            else
+            {
+                text = "Prüfung läuft noch, das Ergebnis steht gleich unter „Status abfragen“.";
+            }
+            pending.SetResult(Result.Ok, "OK: " + (text.Length > 0 ? text : "Prüfung abgebrochen"), null);
+            pending.Finish();
+        });
     }
 
     /// <summary>State for the admin tool, one "Name: value" per line.</summary>

@@ -262,6 +262,7 @@
                             <MenuItem Header="App neu starten" Tag="RestartApp" Click="OnQuickChange" />
                             <MenuItem Header="Gerät neu starten" Tag="RebootDevice" Click="OnQuickChange" />
                             <Separator />
+                            <MenuItem Header="Jetzt nach Updates suchen" Tag="CheckUpdates" Click="OnQuickChange" />
                             <MenuItem Header="Version abrufen" Click="OnVersionsSelected" />
                             <MenuItem Header="Status abfragen" Click="OnQuickStatus" />
                             <MenuItem Header="Einrichten" Click="OnRunSelected" />

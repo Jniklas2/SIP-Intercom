@@ -293,6 +293,7 @@ public sealed class ProvisioningTests
     [Theory]
     [InlineData(QuickChange.KioskOff, "kiosk", "false")]
     [InlineData(QuickChange.ShowSettings, "allowSettings", "true")]
+    [InlineData(QuickChange.CheckUpdates, "checkUpdates", "true")]
     public async Task Quick_changes_send_only_that_setting(QuickChange change, string extra, string value)
     {
         var adb = new FakeAdb { BroadcastOutput = "Broadcast completed: result=-1, data=\"OK: Kiosk aus; Geräteeigentümer\"" };

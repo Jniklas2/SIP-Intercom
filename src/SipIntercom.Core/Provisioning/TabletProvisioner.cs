@@ -192,6 +192,7 @@ public sealed class TabletProvisioner
                 QuickChange.KioskOff => ("kiosk", "false"),
                 QuickChange.ShowSettings => ("allowSettings", "true"),
                 QuickChange.HideSettings => ("allowSettings", "false"),
+                QuickChange.CheckUpdates => ("checkUpdates", "true"),
                 _ => throw new ArgumentOutOfRangeException(nameof(change)),
             };
             var result = await Shell(serial, ct, "am", "broadcast", "-f", BroadcastFlags, "-n", ProvisionComponent, "--ez", extra, value);
@@ -424,6 +425,7 @@ public enum QuickChange
     HideSettings,
     RestartApp,
     RebootDevice,
+    CheckUpdates,
 }
 
 /// <summary>What "Logs holen" fetches from a tablet.</summary>
