@@ -35,7 +35,28 @@ public partial class SetupWindow : Window
         {
             _checkForUpdates = value;
             UpdateButton.Visibility = value == null ? Visibility.Collapsed : Visibility.Visible;
+            ShowUpdateInfo();
         }
+    }
+
+    private Func<string>? _updateInfo;
+
+    /// <summary>Last and next update check, shown next to the button.</summary>
+    public Func<string>? UpdateInfo
+    {
+        get => _updateInfo;
+        set
+        {
+            _updateInfo = value;
+            ShowUpdateInfo();
+        }
+    }
+
+    private void ShowUpdateInfo()
+    {
+        var text = _checkForUpdates != null ? _updateInfo?.Invoke() : null;
+        UpdateText.Text = text == null ? "" : "Updates: " + text;
+        UpdateText.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void Update_Click(object sender, RoutedEventArgs e)
@@ -51,6 +72,7 @@ public partial class SetupWindow : Window
         finally
         {
             UpdateButton.IsEnabled = true;
+            ShowUpdateInfo();
         }
     }
 

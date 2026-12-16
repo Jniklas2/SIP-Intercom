@@ -269,9 +269,11 @@ public sealed class SettingsActivity : Activity
     /// <summary>"Nach Updates suchen", for users and the administrator: checks the update source at once.</summary>
     private void SetUpUpdateCheck(string version)
     {
-        FindViewById<TextView>(Resource.Id.version_text)!.Text = string.IsNullOrWhiteSpace(_config.Update.Source)
+        var versionText = FindViewById<TextView>(Resource.Id.version_text)!;
+        void ShowUpdateInfo() => versionText.Text = string.IsNullOrWhiteSpace(_config.Update.Source)
             ? $"Version {version} · keine Update-Quelle eingestellt"
-            : $"Version {version}";
+            : $"Version {version}\nUpdates: {AppUpdater.Info.Describe(DateTimeOffset.Now)}";
+        ShowUpdateInfo();
         var check = FindViewById<Button>(Resource.Id.check_updates)!;
         check.Click += async (_, _) =>
         {
@@ -290,6 +292,7 @@ public sealed class SettingsActivity : Activity
             finally
             {
                 check.Enabled = true;
+                ShowUpdateInfo();
             }
         };
 

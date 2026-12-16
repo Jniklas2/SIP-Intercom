@@ -510,6 +510,7 @@ public partial class App : Application
         {
             CheckForUpdates = () => _updates?.CheckAsync()
                 ?? Task.FromResult("Es ist keine Update-Quelle eingestellt (Update.Source)."),
+            UpdateInfo = () => UpdateService.Info.Describe(DateTimeOffset.Now),
         };
         if (_window is { IsVisible: true })
         {

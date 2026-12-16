@@ -47,20 +47,26 @@ public sealed class AppUpdater : IDisposable
         !string.IsNullOrWhiteSpace(source) &&
         Uri.TryCreate(source.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
+    /// <summary>Configured with a source Android can use.</summary>
+    private bool IsActive => IsConfigured && IsValidSource(_settings.Source);
+
     public void Start()
     {
         if (!IsConfigured)
         {
+            Info.Off("keine Update-Quelle eingestellt");
             _logger.LogInformation("Automatic updates are off (Update.Source is empty).");
             return;
         }
         if (!IsValidSource(_settings.Source))
         {
+            Info.Off("Update-Quelle ist keine http(s)-Adresse");
             _logger.LogWarning("Automatic updates are off: {Source} is no http(s) address (network shares do not work on Android).", _settings.Source);
             return;
         }
         _logger.LogInformation("Checking for updates at {Source}, every {Hours} h; device owner: {Owner}.",
             _settings.Source, _settings.CheckIntervalHours, DeviceOwner.IsDeviceOwner(_context) ? "yes (silent)" : "no (Android asks)");
+        Info.Planned(DateTimeOffset.Now + FirstCheckDelay);
         _ = LoopAsync(_cts.Token);
     }
 
@@ -72,8 +78,14 @@ public sealed class AppUpdater : IDisposable
             while (!ct.IsCancellationRequested)
             {
                 await CheckAsync();
-                if (_settings.CheckIntervalHours <= 0) return;
-                await Task.Delay(TimeSpan.FromHours(_settings.CheckIntervalHours), ct);
+                if (_settings.CheckIntervalHours <= 0)
+                {
+                    Info.Planned(null);
+                    return;
+                }
+                var interval = TimeSpan.FromHours(_settings.CheckIntervalHours);
+                Info.Planned(DateTimeOffset.Now + interval);
+                await Task.Delay(interval, ct);
             }
         }
         catch (OperationCanceledException)
@@ -82,12 +94,28 @@ public sealed class AppUpdater : IDisposable
     }
 
     /// <summary>Checks now, downloads and installs a different APK. Returns a sentence for the user.</summary>
+    /// <summary>Last and next check, kept across restarts of the updater (e.g. after saving the settings).</summary>
+    public static UpdateCheckInfo Info { get; } = new();
+
+    /// <summary>Checks now (see <see cref="CheckCoreAsync"/>) and remembers when and with what result.</summary>
     public async Task<string> CheckAsync()
+    {
+        var text = await CheckCoreAsync();
+        if (IsActive && text.Length > 0 && text != AlreadyChecking)
+        {
+            Info.Checked(DateTimeOffset.Now, UpdateCheckInfo.Summarize(text));
+        }
+        return text;
+    }
+
+    private const string AlreadyChecking = "Die Prüfung läuft bereits.";
+
+    private async Task<string> CheckCoreAsync()
     {
         if (!IsConfigured) return "Es ist keine Update-Quelle eingestellt.";
         if (!IsValidSource(_settings.Source)) return "Die Update-Quelle muss unter Android eine http(s)-Adresse sein.";
         if (_pendingApk != null) return $"Version {_pendingVersion} ist schon geladen und wird installiert, sobald kein Gespräch läuft.";
-        if (_checking) return "Die Prüfung läuft bereits.";
+        if (_checking) return AlreadyChecking;
 
         _checking = true;
         try

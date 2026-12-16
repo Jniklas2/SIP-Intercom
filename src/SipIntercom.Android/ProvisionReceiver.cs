@@ -141,6 +141,9 @@ public sealed class ProvisionReceiver : BroadcastReceiver
         lines.Add($"Uhrzeit: {DateTime.Now:dd.MM.yyyy HH:mm:ss} ({Java.Util.TimeZone.Default!.ID}), " +
                   (auto ? "automatisch" + (string.IsNullOrEmpty(ntp) ? "" : " über " + ntp) : "von Hand gestellt") +
                   (IntercomService.LastClockSync is { } sync ? $"; Abgleich nach Anmeldung: {sync}" : ""));
+        lines.Add("Updates: " + (string.IsNullOrWhiteSpace(config?.Update.Source)
+            ? "keine Update-Quelle eingestellt"
+            : AppUpdater.Info.Describe(DateTimeOffset.Now)));
         lines.Add("Nicht stören: " + (!IntercomService.Dnd.Allowed ? "abgeschaltet" : IntercomService.Dnd.Describe() ?? "aus"));
         lines.Add("Geräteeigentümer: " + (DeviceOwner.IsDeviceOwner(context) ? "ja" : "nein") +
                   ", Kiosk: " + (DeviceOwner.KioskActive(context) ? "an" : "aus") +

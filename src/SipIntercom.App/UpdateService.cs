@@ -35,6 +35,7 @@ public sealed class UpdateService : IDisposable
         {
             _timer.Interval = TimeSpan.FromHours(Math.Max(1, _settings.CheckIntervalHours));
             _timer.IsEnabled = _settings.CheckIntervalHours > 0;
+            Info.Planned(_timer.IsEnabled ? DateTimeOffset.Now + _timer.Interval : null);
             await CheckAsync();
         };
     }
@@ -44,29 +45,50 @@ public sealed class UpdateService : IDisposable
     /// <summary>The version waiting in <see cref="Installation.PendingExe"/>, if any.</summary>
     public AppVersion? PendingVersion { get; private set; }
 
+    private bool IsActive => IsConfigured && Installation.CanSelfUpdate;
+
     public void Start()
     {
         if (!IsConfigured)
         {
+            Info.Off("keine Update-Quelle eingestellt");
             _logger.LogInformation("Automatic updates are off (Update.Source is empty).");
             return;
         }
         if (!Installation.CanSelfUpdate)
         {
+            Info.Off("nur in der installierten Version");
             _logger.LogInformation("Automatic updates are off: not running as installed exe ({Path}).", Installation.InstalledExe);
             return;
         }
         _logger.LogInformation("Checking for updates at {Source}, every {Hours} h.", _settings.Source, _settings.CheckIntervalHours);
         _timer.Start();
+        Info.Planned(DateTimeOffset.Now + _timer.Interval);
     }
 
     /// <summary>Checks now and downloads a newer version. Returns a sentence for the user.</summary>
+    /// <summary>Last and next check, kept across restarts of the updater (e.g. after saving the settings).</summary>
+    public static UpdateCheckInfo Info { get; } = new();
+
+    /// <summary>Checks now (see <see cref="CheckCoreAsync"/>) and remembers when and with what result.</summary>
     public async Task<string> CheckAsync()
+    {
+        var text = await CheckCoreAsync();
+        if (IsActive && text.Length > 0 && text != AlreadyChecking)
+        {
+            Info.Checked(DateTimeOffset.Now, UpdateCheckInfo.Summarize(text));
+        }
+        return text;
+    }
+
+    private const string AlreadyChecking = "Die Prüfung läuft bereits.";
+
+    private async Task<string> CheckCoreAsync()
     {
         if (!IsConfigured) return "Es ist keine Update-Quelle eingestellt.";
         if (!Installation.CanSelfUpdate) return $"Automatische Updates gehen nur mit der installierten Version unter {Installation.InstallDirectory}.";
         if (PendingVersion != null) return $"Version {PendingVersion} ist schon geladen und wird installiert, sobald kein Gespräch läuft.";
-        if (_checking) return "Die Prüfung läuft bereits.";
+        if (_checking) return AlreadyChecking;
 
         _checking = true;
         try

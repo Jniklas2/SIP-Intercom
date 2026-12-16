@@ -60,6 +60,13 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(MenuItem("Logordner öffnen", () => OpenFolder(logDirectory)));
         menu.Items.Add(MenuItem("Nach Updates suchen", () => UpdateCheckRequested?.Invoke()));
         menu.Items.Add(new MenuItem { Header = $"Version {Installation.CurrentVersion}", IsEnabled = false });
+        if (settingsAllowed)
+        {
+            // Only for users who may see the settings: last and next update check, fresh on every opening.
+            var updateInfo = new MenuItem { IsEnabled = false };
+            menu.Items.Add(updateInfo);
+            menu.Opened += (_, _) => updateInfo.Header = "Updates: " + UpdateService.Info.Describe(DateTimeOffset.Now);
+        }
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Beenden", () => ExitRequested?.Invoke()));
 

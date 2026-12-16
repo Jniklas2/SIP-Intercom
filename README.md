@@ -48,7 +48,7 @@ Ordner automatisch als Update-Quelle übernommen, sofern noch keine eingetragen 
 dabei als `\\server\freigabe\…` gespeichert). Das Programm
 schaut eine Minute nach dem Start und danach alle `Update.CheckIntervalHours` Stunden nach. Findet es eine neuere
 Version, lädt es sie, prüft die Prüfsumme und startet neu, sobald weder ein Anruf klingelt noch ein Gespräch läuft.
-Danach kommt kurz der Hinweis „Aktualisiert auf Version …“. Von Hand: Rechtsklick auf das Symbol → *Nach Updates suchen*, oder derselbe Knopf unten in den Einstellungen.
+Danach kommt kurz der Hinweis „Aktualisiert auf Version …“. Von Hand: Rechtsklick auf das Symbol → *Nach Updates suchen*, oder derselbe Knopf unten in den Einstellungen. Wann zuletzt geprüft wurde und wann die nächste Prüfung ansteht, steht neben dem Knopf und im Menü am Symbol (dort nur, wenn die Einstellungen nicht ausgeblendet sind).
 Maßgeblich ist, was im Update-Ordner liegt: Weicht die Prüfsumme in der `version.json` von der laufenden exe ab,
 wird aktualisiert, auch bei gleicher oder älterer Versionsnummer. Zum Zurückgehen also einfach die ältere exe samt
 ihrer `version.json` in den Ordner legen. Erst die exe kopieren, dann die `version.json`.
@@ -218,7 +218,7 @@ liegen im Speicher der App (`appsettings.json`, gleiches Format wie unter Window
 `version.json` ein (`AndroidFile`, `AndroidSha256`). In den Einstellungen unter *Update-Quelle* die Adresse eintragen,
 z. B. `http://intranet/sipintercom/`. Die App prüft eine Minute nach dem Start und danach alle
 `Update.CheckIntervalHours` Stunden, lädt eine andere APK, prüft die Prüfsumme und installiert sie, sobald weder ein
-Anruf klingelt noch ein Gespräch läuft. Von Hand: *Nach Updates suchen* unten in den Einstellungen (Benutzer und Admin). Die Einstellungen
+Anruf klingelt noch ein Gespräch läuft. Von Hand: *Nach Updates suchen* unten in den Einstellungen (Benutzer und Admin). Daneben steht, wann zuletzt geprüft wurde und wann die nächste Prüfung ansteht; dasselbe zeigt *Status abfragen* im Admin-Tool. Die Einstellungen
 bleiben bei Updates erhalten.
 
 Ohne weiteres fragt Android bei jedem Update am Tablet nach (und beim ersten Mal, ob die App Apps installieren darf).
