@@ -506,7 +506,11 @@ public partial class App : Application
 
         // Edit a copy, so that Cancel leaves the running configuration untouched.
         var copy = IntercomConfig.Parse(ConfigStore.ToJson(_config), validate: false);
-        var setup = new SetupWindow(copy, _configPath, firstRun: false, _policy);
+        var setup = new SetupWindow(copy, _configPath, firstRun: false, _policy)
+        {
+            CheckForUpdates = () => _updates?.CheckAsync()
+                ?? Task.FromResult("Es ist keine Update-Quelle eingestellt (Update.Source)."),
+        };
         if (_window is { IsVisible: true })
         {
             setup.Owner = _window;

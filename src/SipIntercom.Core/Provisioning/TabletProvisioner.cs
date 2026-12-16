@@ -285,6 +285,28 @@ public sealed class TabletProvisioner
         }
     }
 
+    /// <summary>Reads the installed app version from the package manager; null if the app is not installed.</summary>
+    public async Task<string?> QueryVersionAsync(TabletEntry tablet, CancellationToken ct)
+    {
+        var serial = tablet.Serial;
+        await ConnectAsync(serial, ct);
+        try
+        {
+            return await InstalledVersionAsync(serial, ct);
+        }
+        finally
+        {
+            await _adb(["disconnect", serial], CancellationToken.None);
+        }
+    }
+
+    private async Task<string?> InstalledVersionAsync(string serial, CancellationToken ct)
+    {
+        var package = await Shell(serial, ct, "dumpsys", "package", Package);
+        var line = package.Output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("versionName=", StringComparison.Ordinal));
+        return line?["versionName=".Length..];
+    }
+
     private async Task<string> StatusAsync(string serial, CancellationToken ct)
     {
         var result = await Shell(serial, ct, "am", "broadcast", "-f", BroadcastFlags, "-n", ProvisionComponent, "--ez", "status", "true");
@@ -292,9 +314,8 @@ public sealed class TabletProvisioner
         if (ok) return message;
 
         // Older app without status: at least the installed version.
-        var package = await Shell(serial, ct, "dumpsys", "package", Package);
-        var version = package.Output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("versionName=", StringComparison.Ordinal));
-        return version == null ? "App nicht installiert" : "Version: " + version["versionName=".Length..] + " (ohne Statusabfrage)";
+        var version = await InstalledVersionAsync(serial, ct);
+        return version == null ? "App nicht installiert" : "Version: " + version + " (ohne Statusabfrage)";
     }
 
     private static string Save(string folder, string name, string text)

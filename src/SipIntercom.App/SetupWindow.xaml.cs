@@ -25,6 +25,35 @@ public partial class SetupWindow : Window
 
     /// <param name="config">Copy of the configuration to edit (administrator settings already applied); it is changed in place.</param>
     /// <param name="policy">Administrator settings: enforced fields are shown but cannot be changed.</param>
+    private Func<Task<string>>? _checkForUpdates;
+
+    /// <summary>Shows "Nach Updates suchen"; the task returns the sentence to show.</summary>
+    public Func<Task<string>>? CheckForUpdates
+    {
+        get => _checkForUpdates;
+        set
+        {
+            _checkForUpdates = value;
+            UpdateButton.Visibility = value == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_checkForUpdates == null) return;
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            var text = await _checkForUpdates();
+            MessageBox.Show(this, string.IsNullOrEmpty(text) ? "Keine Antwort von der Update-Prüfung." : text, Title,
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        finally
+        {
+            UpdateButton.IsEnabled = true;
+        }
+    }
+
     public SetupWindow(IntercomConfig config, string configPath, bool firstRun, ConfigPolicy policy)
     {
         InitializeComponent();

@@ -141,6 +141,8 @@
         <DockPanel Margin="0,8,0,0">
             <TextBlock x:Name="PathText" Style="{StaticResource Hint}" VerticalAlignment="Center" MaxWidth="300" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="UpdateButton" Content="Nach Updates suchen" Padding="12,5" Margin="0,0,8,0"
+                        Visibility="Collapsed" Click="Update_Click" />
                 <Button Content="Speichern" IsDefault="True" MinWidth="100" Padding="12,5" Margin="0,0,8,0" Click="Save_Click" />
                 <Button Content="Abbrechen" IsCancel="True" MinWidth="100" Padding="12,5" />
             </StackPanel>

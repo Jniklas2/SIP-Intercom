@@ -261,6 +261,7 @@
                             <MenuItem Header="App neu starten" Tag="RestartApp" Click="OnQuickChange" />
                             <MenuItem Header="Gerät neu starten" Tag="RebootDevice" Click="OnQuickChange" />
                             <Separator />
+                            <MenuItem Header="Version abrufen" Click="OnVersionsSelected" />
                             <MenuItem Header="Status abfragen" Click="OnQuickStatus" />
                             <MenuItem Header="Einrichten" Click="OnRunSelected" />
                         </ContextMenu>
@@ -281,6 +282,7 @@
                                 </x:Array>
                             </DataGridComboBoxColumn.ItemsSource>
                         </DataGridComboBoxColumn>
+                        <DataGridTextColumn Header="Version" Binding="{Binding Version}" IsReadOnly="True" Width="70" />
                         <DataGridTextColumn Header="Status" Binding="{Binding Status}" IsReadOnly="True" Width="140" />
                     </DataGrid.Columns>
                 </DataGrid>
@@ -288,6 +290,8 @@
                 <WrapPanel Grid.Row="2" Margin="0,8">
                     <Button x:Name="RunSelected" Content="Ausgewählte einrichten" Click="OnRunSelected" />
                     <Button x:Name="RunAll" Content="Alle einrichten" Click="OnRunAll" />
+                    <Button x:Name="VersionsButton" Content="Versionen abrufen" Click="OnVersionsAll"
+                            ToolTip="Liest von allen Tablets (bzw. den ausgewählten per Rechtsklick) die installierte App-Version." />
                     <Button x:Name="Cancel" Content="Abbrechen" IsEnabled="False" Click="OnCancel" />
                 </WrapPanel>
 

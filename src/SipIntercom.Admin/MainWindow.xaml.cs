@@ -270,6 +270,30 @@ public partial class MainWindow : Window
 
     private void OnQuickStatus(object sender, RoutedEventArgs e) => _ = DiagnoseAsync(collect: false);
 
+    private void OnVersionsAll(object sender, RoutedEventArgs e) => _ = QueryVersionsAsync(_tablets.ToList());
+
+    private void OnVersionsSelected(object sender, RoutedEventArgs e) =>
+        _ = QueryVersionsAsync(Tablets.SelectedItems.OfType<TabletRow>().ToList());
+
+    /// <summary>Reads the installed app version of each tablet into the list's "Version" column.</summary>
+    private async Task QueryVersionsAsync(List<TabletRow> rows)
+    {
+        Tablets.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true);
+        rows = rows.Where(r => !string.IsNullOrWhiteSpace(r.Address)).ToList();
+        if (rows.Count == 0) return;
+        await ForEachTabletAsync(rows, "Version …", async (provisioner, row, ct) =>
+        {
+            var version = await provisioner.QueryVersionAsync(row.ToEntry(), ct);
+            row.Version = version ?? "–";
+            row.Status = version == null ? "App nicht installiert" : "Version " + version;
+        });
+        var versions = rows.Where(r => r.Version is { Length: > 1 }).GroupBy(r => r.Version).OrderBy(g => g.Key).ToList();
+        if (versions.Count > 0)
+        {
+            Write("Versionen: " + string.Join(", ", versions.Select(g => $"{g.Key} ({g.Count()}×)")));
+        }
+    }
+
     /// <summary>
     /// Changes one thing on the selected tablets at once. The profile stays as it is, so the next "Einrichten"
     /// puts its values back.
@@ -342,6 +366,8 @@ public partial class MainWindow : Window
                 var status = await provisioner.QueryStatusAsync(row.ToEntry(), ct);
                 foreach (var line in status.Split('\n')) provisioner.Log(line.TrimEnd());
                 row.Status = StatusSummary(status);
+                var versionLine = status.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("Version: ", StringComparison.Ordinal));
+                if (versionLine != null) row.Version = versionLine["Version: ".Length..].Split(' ')[0];
             }
         });
 
@@ -495,6 +521,8 @@ public partial class MainWindow : Window
         RunAll.IsEnabled = !busy;
         StatusButton.IsEnabled = !busy;
         DiagnosticsButton.IsEnabled = !busy;
+        VersionsButton.IsEnabled = !busy;
+        QuickMenu.IsEnabled = !busy;
         Cancel.IsEnabled = busy;
         SettingsPanel1.IsEnabled = !busy;
         SettingsPanel2.IsEnabled = !busy;
@@ -537,6 +565,15 @@ public sealed class TabletRow : INotifyPropertyChanged
     {
         get => _status;
         set { _status = value; OnChanged(); }
+    }
+
+    private string? _version;
+
+    /// <summary>Installed app version, as last read (not saved in the profile).</summary>
+    public string? Version
+    {
+        get => _version;
+        set { _version = value; OnChanged(); }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

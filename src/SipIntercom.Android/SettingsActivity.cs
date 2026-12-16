@@ -165,6 +165,7 @@ public sealed class SettingsActivity : Activity
         }
 
         var version = PackageManager!.GetPackageInfo(PackageName!, 0)!.VersionName;
+        SetUpUpdateCheck(version ?? "?");
         FindViewById<TextView>(Resource.Id.info)!.Text =
             $"Version {version} · Einstellungen: {IntercomService.ConfigPath(this)} · Log: adb logcat -s SipIntercom";
     }
@@ -265,6 +266,35 @@ public sealed class SettingsActivity : Activity
         Finish();
     }
 
+    /// <summary>"Nach Updates suchen", for users and the administrator: checks the update source at once.</summary>
+    private void SetUpUpdateCheck(string version)
+    {
+        FindViewById<TextView>(Resource.Id.version_text)!.Text = string.IsNullOrWhiteSpace(_config.Update.Source)
+            ? $"Version {version} · keine Update-Quelle eingestellt"
+            : $"Version {version}";
+        var check = FindViewById<Button>(Resource.Id.check_updates)!;
+        check.Click += async (_, _) =>
+        {
+            var service = IntercomService.Instance;
+            if (service == null)
+            {
+                Toast.MakeText(this, "Der Dienst läuft nicht, bitte die App neu starten.", ToastLength.Long)!.Show();
+                return;
+            }
+            check.Enabled = false;
+            try
+            {
+                var text = await service.CheckForUpdatesAsync();
+                if (!string.IsNullOrEmpty(text)) Toast.MakeText(this, text, ToastLength.Long)!.Show();
+            }
+            finally
+            {
+                check.Enabled = true;
+            }
+        };
+
+    }
+
     private void SetUpDeviceOwnerSection()
     {
         bool owner = DeviceOwner.IsDeviceOwner(this);
@@ -282,23 +312,6 @@ public sealed class SettingsActivity : Activity
             ? "Geräteeigentümer: ja. Updates werden ohne Rückfrage installiert."
             : "Geräteeigentümer: nein. Updates fragen am Gerät nach. Einrichten per adb: " +
               "adb shell dpm set-device-owner io.github.jniklas2.sipintercom/.AdminReceiver";
-
-        var check = FindViewById<Button>(Resource.Id.check_updates)!;
-        check.Click += async (_, _) =>
-        {
-            var service = IntercomService.Instance;
-            if (service == null) return;
-            check.Enabled = false;
-            try
-            {
-                var text = await service.CheckForUpdatesAsync();
-                if (!string.IsNullOrEmpty(text)) Toast.MakeText(this, text, ToastLength.Long)!.Show();
-            }
-            finally
-            {
-                check.Enabled = true;
-            }
-        };
 
         var remove = FindViewById<Button>(Resource.Id.remove_owner)!;
         remove.Visibility = owner ? ViewStates.Visible : ViewStates.Gone;

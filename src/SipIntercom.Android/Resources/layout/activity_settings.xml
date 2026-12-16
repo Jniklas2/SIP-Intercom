@@ -89,11 +89,18 @@
             <TextView android:id="@+id/owner_status" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="12dp" android:alpha="0.8" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                <Button android:id="@+id/check_updates" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="Jetzt nach Updates suchen" android:textAllCaps="false" />
                 <Button android:id="@+id/remove_owner" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp" android:text="Geräteeigentümer entfernen" android:textAllCaps="false" />
+                    android:text="Geräteeigentümer entfernen" android:textAllCaps="false" />
             </LinearLayout>
+        </LinearLayout>
+
+        <!-- Für Benutzer und Administrator -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+            android:layout_marginTop="16dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/version_text" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:alpha="0.8" />
+            <Button android:id="@+id/check_updates" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Nach Updates suchen" android:textAllCaps="false" />
         </LinearLayout>
 
         <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content"

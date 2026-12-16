@@ -318,6 +318,16 @@ public sealed class ProvisioningTests
     }
 
     [Fact]
+    public async Task Version_check_reads_the_installed_version()
+    {
+        var adb = new FakeAdb();
+        var provisioner = new TabletProvisioner(adb.Run, _ => { });
+        Assert.Equal("0.3.3", await provisioner.QueryVersionAsync(Profile().Tablets[0], CancellationToken.None));
+        Assert.DoesNotContain(adb.Calls, c => c.Contains("broadcast"));
+        Assert.Equal("disconnect", adb.Calls[^1][0]);
+    }
+
+    [Fact]
     public async Task Reboot_restarts_the_tablet()
     {
         var adb = new FakeAdb();

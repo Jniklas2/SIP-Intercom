@@ -48,7 +48,7 @@ Ordner automatisch als Update-Quelle übernommen, sofern noch keine eingetragen 
 dabei als `\\server\freigabe\…` gespeichert). Das Programm
 schaut eine Minute nach dem Start und danach alle `Update.CheckIntervalHours` Stunden nach. Findet es eine neuere
 Version, lädt es sie, prüft die Prüfsumme und startet neu, sobald weder ein Anruf klingelt noch ein Gespräch läuft.
-Danach kommt kurz der Hinweis „Aktualisiert auf Version …“. Von Hand: Rechtsklick auf das Symbol → *Nach Updates suchen*.
+Danach kommt kurz der Hinweis „Aktualisiert auf Version …“. Von Hand: Rechtsklick auf das Symbol → *Nach Updates suchen*, oder derselbe Knopf unten in den Einstellungen.
 Maßgeblich ist, was im Update-Ordner liegt: Weicht die Prüfsumme in der `version.json` von der laufenden exe ab,
 wird aktualisiert, auch bei gleicher oder älterer Versionsnummer. Zum Zurückgehen also einfach die ältere exe samt
 ihrer `version.json` in den Ordner legen. Erst die exe kopieren, dann die `version.json`.
@@ -218,7 +218,7 @@ liegen im Speicher der App (`appsettings.json`, gleiches Format wie unter Window
 `version.json` ein (`AndroidFile`, `AndroidSha256`). In den Einstellungen unter *Update-Quelle* die Adresse eintragen,
 z. B. `http://intranet/sipintercom/`. Die App prüft eine Minute nach dem Start und danach alle
 `Update.CheckIntervalHours` Stunden, lädt eine andere APK, prüft die Prüfsumme und installiert sie, sobald weder ein
-Anruf klingelt noch ein Gespräch läuft. Von Hand: Admin-Einstellungen → *Jetzt nach Updates suchen*. Die Einstellungen
+Anruf klingelt noch ein Gespräch läuft. Von Hand: *Nach Updates suchen* unten in den Einstellungen (Benutzer und Admin). Die Einstellungen
 bleiben bei Updates erhalten.
 
 Ohne weiteres fragt Android bei jedem Update am Tablet nach (und beim ersten Mal, ob die App Apps installieren darf).
@@ -279,6 +279,9 @@ festgelegt (`Enforced`), sonst nur vorbelegt (`Defaults`).
 Kiosk und Rechte. *Ausgewähltes holen* legt je nach Auswahl Status, App-Logs, Systemprotokoll (logcat) und
 ein Bildschirmfoto nach `Dokumente\SipIntercom-Diagnose\<Zeit>\<IP>` und öffnet den Ordner. Beides gilt für die ausgewählten Tablets, sonst für alle.
 Für mehr Details vorher *Diagnose-Log* (und bei Bedarf *Alle SIP-Nachrichten*) einschalten und neu einrichten.
+
+**Versionen abrufen** liest von allen Tablets die installierte App-Version in die Spalte *Version* und schreibt eine
+Übersicht ins Protokoll (z. B. „0.4.6 (5×), 0.4.5 (1×)“); per Rechtsklick geht das auch nur für die ausgewählten.
 
 **Rechtsklick in der Liste** ändert an den ausgewählten Tablets sofort etwas, ohne das Profil anzufassen: Kiosk-Modus
 aus/an, Einstellungen ein-/ausblenden, App neu starten, Gerät neu starten (mit Rückfrage), Status abfragen. Das gilt
