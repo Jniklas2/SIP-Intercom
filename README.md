@@ -60,7 +60,7 @@ und das Fenster kommt beim Klingeln wieder nach vorne. Nach dem Auflegen geht es
 vorher war (Infobereich bzw. minimiert). Läuft gerade ein Gespräch oder klingelt es, wird es mit dem X
 wie bisher beendet bzw. abgelehnt.
 
-Am Symbol im Infobereich (der Punkt zeigt den Anmeldestatus):
+Am Symbol im Infobereich (der Punkt zeigt den Anmeldestatus: grün angemeldet, gelb Anmeldung läuft, rot Fehler, orange angemeldet mit „Nicht stören“):
 
 - **Linksklick:** Fenster öffnen
 - **Rechtsklick:** Öffnen, Einstellungen … (falls nicht vom Administrator ausgeblendet), Konfigurationsordner öffnen, Logordner öffnen, Nach Updates suchen, **Beenden**

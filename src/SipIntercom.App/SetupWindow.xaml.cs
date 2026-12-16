@@ -65,8 +65,6 @@ public partial class SetupWindow : Window
             Title = "SIP-Intercom – Einstellungen";
             IntroText.Text = "Nach dem Speichern meldet sich das Programm mit den neuen Einstellungen neu an.";
         }
-        PathText.Text = "Gespeichert in " + configPath;
-        PathText.ToolTip = configPath;
 
         ServerBox.Text = config.Sip.Server;
         PortBox.Text = config.Sip.Port.ToString();

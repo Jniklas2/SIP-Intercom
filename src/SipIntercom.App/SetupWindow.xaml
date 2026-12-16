@@ -139,7 +139,6 @@
         <TextBlock x:Name="ErrorText" Foreground="#C62828" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,8" />
 
         <DockPanel Margin="0,8,0,0">
-            <TextBlock x:Name="PathText" Style="{StaticResource Hint}" VerticalAlignment="Center" MaxWidth="300" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="UpdateButton" Content="Nach Updates suchen" Padding="12,5" Margin="0,0,8,0"
                         Visibility="Collapsed" Click="Update_Click" />

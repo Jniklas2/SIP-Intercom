@@ -109,17 +109,32 @@ public sealed class TrayIcon : IDisposable
         if (state != _state || _statusIcon == null)
         {
             _state = state;
-            var old = _statusIcon;
-            _statusIcon = CreateStatusIcon(state switch
-            {
-                RegistrationState.Registered => Drawing.Color.FromArgb(67, 160, 71),
-                RegistrationState.Registering => Drawing.Color.FromArgb(255, 193, 7),
-                RegistrationState.Failed => Drawing.Color.FromArgb(229, 57, 53),
-                _ => Drawing.Color.Gray,
-            });
-            _taskbarIcon.Icon = _statusIcon;
-            old?.Dispose();
+            UpdateIcon();
         }
+    }
+
+    private Drawing.Color? _iconColor;
+
+    /// <summary>
+    /// The dot: green/yellow/red/grey for the registration; orange (as the "Nicht stören" button) while registered
+    /// with "Nicht stören" on, because then calls stay silent.
+    /// </summary>
+    private void UpdateIcon()
+    {
+        var color = _state switch
+        {
+            RegistrationState.Registered when _dndText != null => Drawing.Color.FromArgb(239, 108, 0),
+            RegistrationState.Registered => Drawing.Color.FromArgb(67, 160, 71),
+            RegistrationState.Registering => Drawing.Color.FromArgb(255, 193, 7),
+            RegistrationState.Failed => Drawing.Color.FromArgb(229, 57, 53),
+            _ => Drawing.Color.Gray,
+        };
+        if (color == _iconColor && _statusIcon != null) return;
+        _iconColor = color;
+        var old = _statusIcon;
+        _statusIcon = CreateStatusIcon(color);
+        _taskbarIcon.Icon = _statusIcon;
+        old?.Dispose();
     }
 
     /// <summary>Shows the "Nicht stören" state (null = off) in the menu and the tooltip.</summary>
@@ -130,6 +145,7 @@ public sealed class TrayIcon : IDisposable
         _dndMenu.FontWeight = text == null ? FontWeights.Normal : FontWeights.SemiBold;
         _dndMenu.Visibility = _dnd.Allowed ? Visibility.Visible : Visibility.Collapsed;
         UpdateToolTip();
+        UpdateIcon();
     }
 
     private void UpdateToolTip()
