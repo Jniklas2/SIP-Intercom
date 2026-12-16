@@ -329,6 +329,7 @@ public sealed class IntercomService : Service
 
     private void SetRegistration(RegistrationState state, string? detail)
     {
+        if (state == RegistrationState.Registered && Registration != RegistrationState.Registered) _ = SyncClockAsync();
         Registration = state;
         RegistrationDetail = detail;
         _main?.Post(() =>
@@ -339,6 +340,45 @@ public sealed class IntercomService : Service
             }
         });
         RaiseChanged();
+    }
+
+    /// <summary>Result of the last clock check after registering, for the status.</summary>
+    public static string? LastClockSync { get; private set; }
+
+    private static DateTime _lastClockSync = DateTime.MinValue;
+
+    /// <summary>Time server asked when Android has none configured.</summary>
+    private const string DefaultTimeServer = "time.android.com";
+
+    /// <summary>
+    /// Once connected to the PBX, the network is clearly there: ask the time server and set the clock (only as
+    /// device owner, at most every 10 minutes).
+    /// </summary>
+    private async Task SyncClockAsync()
+    {
+        if (!DeviceOwner.IsDeviceOwner(this) || DateTime.UtcNow - _lastClockSync < TimeSpan.FromMinutes(10)) return;
+        _lastClockSync = DateTime.UtcNow;
+        var server = global::Android.Provider.Settings.Global.GetString(ContentResolver, "ntp_server");
+        if (string.IsNullOrWhiteSpace(server)) server = DefaultTimeServer;
+        try
+        {
+            var offset = await Task.Run(() => SntpClient.QueryOffsetAsync(server, TimeSpan.FromSeconds(5), CancellationToken.None));
+            if (offset.Duration() < TimeSpan.FromSeconds(1))
+            {
+                LastClockSync = $"{DateTime.Now:HH:mm} geprüft über {server}, stimmt";
+            }
+            else
+            {
+                bool ok = DeviceOwner.CorrectClock(this, DateTimeOffset.UtcNow + offset);
+                LastClockSync = $"{DateTime.Now:HH:mm} über {server} um {offset.TotalSeconds:+0.0;-0.0} s " + (ok ? "korrigiert" : "nicht gesetzt");
+            }
+            _logger.LogInformation("Clock check via {Server}: offset {Offset:0.000} s.", server, offset.TotalSeconds);
+        }
+        catch (Exception ex) when (ex is TimeoutException or System.Net.Sockets.SocketException or FormatException or Java.Lang.Exception)
+        {
+            LastClockSync = $"{DateTime.Now:HH:mm} Zeitserver {server} nicht erreichbar";
+            _logger.LogWarning("Clock check via {Server} failed: {Message}", server, ex.Message);
+        }
     }
 
     public string RegistrationText => Registration switch

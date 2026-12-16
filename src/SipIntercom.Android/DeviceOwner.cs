@@ -71,6 +71,25 @@ public static class DeviceOwner
     /// Sets date, time and (if given) time zone, e.g. from the admin tool's PC. Only as device owner; switches the
     /// automatic time off, because Android refuses a manual time otherwise. Returns false if not possible.
     /// </summary>
+    /// <summary>
+    /// Sets the clock to <paramref name="time"/> but keeps "automatic time" as it was. Switching it back on also makes
+    /// Android ask its own time server at once.
+    /// </summary>
+    public static bool CorrectClock(Context context, DateTimeOffset time)
+    {
+        var manager = Manager(context);
+        if (manager == null || !IsDeviceOwner(context)) return false;
+        var admin = Admin(context);
+        var resolver = context.ContentResolver;
+        var auto = global::Android.Provider.Settings.Global.GetString(resolver, global::Android.Provider.Settings.Global.AutoTime) ?? "1";
+#pragma warning disable CA1422 // see SetClock
+        manager.SetGlobalSetting(admin, global::Android.Provider.Settings.Global.AutoTime, "0"); // setTime refuses otherwise
+        bool ok = manager.SetTime(admin, time.ToUnixTimeMilliseconds());
+        if (auto != "0") manager.SetGlobalSetting(admin, global::Android.Provider.Settings.Global.AutoTime, auto);
+#pragma warning restore CA1422
+        return ok;
+    }
+
     public static bool SetClock(Context context, DateTimeOffset time, string? timeZone)
     {
         var manager = Manager(context);

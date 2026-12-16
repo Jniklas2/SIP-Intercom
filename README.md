@@ -258,7 +258,9 @@ Je Tablet: verbinden (fragt das Tablet *USB-Debugging zulassen?*, bestätigen; d
 aktualisieren, Geräteeigentümer setzen, „Über anderen Apps einblenden“, Mikrofon und Akku-Ausnahme erteilen,
 Einstellungen, Vorgaben, PIN und Kiosk-Modus übertragen, Datum, Uhrzeit und Zeitzone vom Admin-PC übernehmen
 (als Geräteeigentümer; abschaltbar) und optional einen NTP-Server eintragen, nach dem das Tablet die Uhr selbst
-nachstellt. Zum Schluss öffnet sich die App. Mit *Eingetragene Werte festlegen* sind
+nachstellt. Außerdem gleicht die App als Geräteeigentümer nach jeder erfolgreichen Anmeldung an der Anlage die Uhr
+mit diesem NTP-Server ab (ohne Eintrag `time.android.com`, höchstens alle 10 Minuten); das Ergebnis steht im
+Status. Zum Schluss öffnet sich die App. Mit *Eingetragene Werte festlegen* sind
 alle Werte am Tablet gesperrt. Das lässt sich jederzeit wiederholen, z. B. nach einem Passwortwechsel.
 
 Das Tool setzt alle Optionen der App: neben Anlage und Tür auch Anmeldedauer, Keep-Alive, DTMF-Tondauer, Klingelton,

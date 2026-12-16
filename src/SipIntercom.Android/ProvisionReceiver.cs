@@ -139,7 +139,8 @@ public sealed class ProvisionReceiver : BroadcastReceiver
         var ntp = global::Android.Provider.Settings.Global.GetString(context.ContentResolver, "ntp_server");
         var auto = global::Android.Provider.Settings.Global.GetInt(context.ContentResolver, global::Android.Provider.Settings.Global.AutoTime, 1) == 1;
         lines.Add($"Uhrzeit: {DateTime.Now:dd.MM.yyyy HH:mm:ss} ({Java.Util.TimeZone.Default!.ID}), " +
-                  (auto ? "automatisch" + (string.IsNullOrEmpty(ntp) ? "" : " über " + ntp) : "von Hand gestellt"));
+                  (auto ? "automatisch" + (string.IsNullOrEmpty(ntp) ? "" : " über " + ntp) : "von Hand gestellt") +
+                  (IntercomService.LastClockSync is { } sync ? $"; Abgleich nach Anmeldung: {sync}" : ""));
         lines.Add("Nicht stören: " + (!IntercomService.Dnd.Allowed ? "abgeschaltet" : IntercomService.Dnd.Describe() ?? "aus"));
         lines.Add("Geräteeigentümer: " + (DeviceOwner.IsDeviceOwner(context) ? "ja" : "nein") +
                   ", Kiosk: " + (DeviceOwner.KioskActive(context) ? "an" : "aus") +
