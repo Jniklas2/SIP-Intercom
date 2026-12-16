@@ -228,6 +228,9 @@ public sealed class UpdateSettings
 
 public sealed class DoNotDisturbSettings
 {
+    /// <summary>False removes "Nicht stören" completely (no button, no schedule), e.g. by an administrator.</summary>
+    public bool Enabled { get; set; } = true;
+
     /// <summary>Quiet times, e.g. "Mo-Fr 22:00-06:30; Sa-So 00:00-24:00"; empty = none.</summary>
     public string? Schedule { get; set; }
 

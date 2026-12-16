@@ -119,7 +119,7 @@ public sealed class ProvisionReceiver : BroadcastReceiver
             lines.Add("Video: " + (service.VideoAvailable ? "Hardware-Decoder vorhanden" : "kein Decoder"));
             lines.Add("Diagnose-Log: " + (config?.Logging.Verbose == true ? "an" : "aus"));
         }
-        lines.Add("Nicht stören: " + (IntercomService.Dnd.Describe() ?? "aus"));
+        lines.Add("Nicht stören: " + (!IntercomService.Dnd.Allowed ? "abgeschaltet" : IntercomService.Dnd.Describe() ?? "aus"));
         lines.Add("Geräteeigentümer: " + (DeviceOwner.IsDeviceOwner(context) ? "ja" : "nein") +
                   ", Kiosk: " + (DeviceOwner.KioskActive(context) ? "an" : "aus") +
                   ", Autostart: " + (AdminPolicy.StartOnBoot(context) ? "an" : "aus"));

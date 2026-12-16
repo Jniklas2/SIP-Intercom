@@ -27,14 +27,14 @@
             android:layout_marginTop="16dp" android:textSize="16sp" android:textColor="#EF9A9A" android:gravity="center"
             android:visibility="gone" />
 
+        <Button android:id="@+id/dnd_button" style="@style/PillButton"
+            android:layout_marginTop="36dp" android:text="🔕  Nicht stören" />
+
         <TextView android:id="@+id/dnd_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:textSize="18sp" android:textColor="#FFB74D" android:visibility="gone" />
+            android:layout_marginTop="8dp" android:textSize="16sp" android:textColor="#FFB74D" android:visibility="gone" />
 
-        <Button android:id="@+id/dnd_button" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp" android:text="Nicht stören" android:textAllCaps="false" />
-
-        <Button android:id="@+id/settings_button" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" android:text="Einstellungen" android:textAllCaps="false" />
+        <Button android:id="@+id/settings_button" style="@style/PillButton"
+            android:layout_marginTop="16dp" android:text="⚙  Einstellungen" />
     </LinearLayout>
 
     <!-- Klingeln -->

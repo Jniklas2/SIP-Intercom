@@ -48,6 +48,9 @@ public sealed class SetupProfile
 
     public DoNotDisturbMode DndMode { get; set; } = DoNotDisturbMode.Silent;
 
+    /// <summary>"Nicht stören" available on the tablets (each can switch it off with <see cref="TabletEntry.DndOff"/>).</summary>
+    public bool DndEnabled { get; set; } = true;
+
     /// <summary>Start after the tablet booted.</summary>
     public bool StartOnBoot { get; set; } = true;
 
@@ -129,6 +132,10 @@ public sealed class SetupProfile
         config.Sip.Username = (tablet.Username ?? "").Trim();
         config.Sip.Password = tablet.Password ?? "";
         config.Sip.AuthUsername = string.IsNullOrWhiteSpace(tablet.AuthUsername) ? null : tablet.AuthUsername.Trim();
+        if (tablet.DndOff)
+        {
+            config.DoNotDisturb.Enabled = false;
+        }
         if (!string.IsNullOrWhiteSpace(tablet.DndSchedule))
         {
             config.DoNotDisturb.Schedule = tablet.DndSchedule.Trim();
@@ -163,6 +170,7 @@ public sealed class SetupProfile
         config.Update.CheckIntervalHours = UpdateCheckIntervalHours;
         config.DoNotDisturb.Schedule = string.IsNullOrWhiteSpace(DndSchedule) ? null : DndSchedule.Trim();
         config.DoNotDisturb.Mode = DndMode;
+        config.DoNotDisturb.Enabled = DndEnabled;
         config.Update.Source = string.IsNullOrWhiteSpace(UpdateSource) ? null : UpdateSource.Trim();
         if (android && config.Update.Source != null &&
             !(Uri.TryCreate(config.Update.Source, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
@@ -202,7 +210,7 @@ public sealed class SetupProfile
         "Sip.RegisterExpirySeconds", "Sip.KeepAliveSeconds",
         "DoorStations", "Door.DtmfCode", "Door.DtmfMode", "Door.ToneDurationMs", "Door.TonePauseMs",
         "Ui.RingtoneFile", "Logging.Verbose", "Logging.SipMessages", "Update.Source", "Update.CheckIntervalHours",
-        "DoNotDisturb.Schedule", "DoNotDisturb.Mode",
+        "DoNotDisturb.Enabled", "DoNotDisturb.Schedule", "DoNotDisturb.Mode",
     ];
 
     /// <summary>policy.json for the tablet ("" = no administrator settings).</summary>
@@ -232,6 +240,9 @@ public sealed class TabletEntry
 
     /// <summary>Own "Nicht stören" schedule of this tablet; empty = the shared one.</summary>
     public string? DndSchedule { get; set; }
+
+    /// <summary>No "Nicht stören" on this tablet.</summary>
+    public bool DndOff { get; set; }
 
     /// <summary>adb serial: "host:port".</summary>
     [JsonIgnore]

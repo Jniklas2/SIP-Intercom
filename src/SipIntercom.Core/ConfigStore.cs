@@ -126,6 +126,7 @@ public static class ConfigStore
         sb.AppendLine();
         sb.AppendLine("  // Nicht stören nach Zeitplan, z. B. \"Mo-Fr 22:00-06:30; Sa-So 00:00-24:00\". Von Hand schaltbar im Menü.");
         sb.AppendLine("  \"DoNotDisturb\": {");
+        L($"    \"Enabled\": {B(c.DoNotDisturb.Enabled)},", "false = Nicht stören gibt es nicht (kein Knopf, kein Zeitplan)");
         L($"    \"Schedule\": {S(c.DoNotDisturb.Schedule)},", "leer = kein Zeitplan");
         L($"    \"Mode\": {E(c.DoNotDisturb.Mode)}", "\"silent\" = ohne Ton anzeigen, \"reject\" = als besetzt abweisen");
         sb.AppendLine("  }");

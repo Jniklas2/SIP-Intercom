@@ -150,14 +150,23 @@ public sealed class DoNotDisturb
 
     public DoNotDisturbMode Mode { get; private set; } = DoNotDisturbMode.Silent;
 
+    /// <summary>False if the settings switched the feature off: never active, nothing to show.</summary>
+    public bool Allowed { get; private set; } = true;
+
     /// <summary>Applies the settings (schedule and behaviour); keeps a manual state.</summary>
     public void Configure(DoNotDisturbSettings settings)
     {
         var schedule = QuietSchedule.TryParse(settings.Schedule, out var parsed, out _) ? parsed : QuietSchedule.Empty;
         lock (_lock)
         {
-            _schedule = schedule;
+            Allowed = settings.Enabled;
+            _schedule = settings.Enabled ? schedule : QuietSchedule.Empty;
             Mode = settings.Mode;
+            if (!settings.Enabled)
+            {
+                _manualUntil = null;
+                _scheduleSkippedUntil = null;
+            }
         }
         Changed?.Invoke();
     }
@@ -222,6 +231,7 @@ public sealed class DoNotDisturb
     {
         lock (_lock)
         {
+            if (!Allowed) return;
             _manualUntil = until;
             _scheduleSkippedUntil = null;
         }

@@ -193,10 +193,10 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
             ("4 Stunden", () => dnd.EnableFor(TimeSpan.FromHours(4))),
             ("Bis zum Ausschalten", dnd.EnableUntilOff),
         };
-        if (dnd.IsActive) options.Insert(0, ("Ausschalten", dnd.Disable));
+        if (dnd.IsActive) options.Add(("Ausschalten", dnd.Disable));
 
-        new AlertDialog.Builder(this)
-            .SetTitle(dnd.Describe() ?? "Nicht stören")!
+        new AlertDialog.Builder(this, Resource.Style.DarkDialog)
+            .SetTitle(dnd.Describe() is { } state ? "🔕  " + state : "🔔  Klingeln ist an")!
             .SetItems(options.Select(o => o.Text).ToArray(), (_, e) => options[e.Which].Apply())!
             .SetNegativeButton("Abbrechen", (_, _) => { })!
             .Show();
@@ -294,9 +294,12 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
 
         var dnd = IntercomService.Dnd.Describe();
         var dndText = FindViewById<TextView>(Resource.Id.dnd_text)!;
-        dndText.Text = dnd == null ? "" : dnd + (IntercomService.Dnd.Mode == DoNotDisturbMode.Reject ? " – Anrufe werden abgewiesen" : " – ohne Klingelton");
+        dndText.Text = dnd == null ? "" : IntercomService.Dnd.Mode == DoNotDisturbMode.Reject ? "Anrufe werden abgewiesen" : "Anrufe kommen ohne Klingelton";
         dndText.Visibility = dnd == null ? ViewStates.Gone : ViewStates.Visible;
-        FindViewById<Button>(Resource.Id.dnd_button)!.Text = dnd == null ? "Nicht stören" : "Nicht stören ändern";
+        var dndButton = FindViewById<Button>(Resource.Id.dnd_button)!;
+        dndButton.Visibility = IntercomService.Dnd.Allowed ? ViewStates.Visible : ViewStates.Gone;
+        dndButton.Text = dnd == null ? "🔕  Nicht stören" : "🔕  " + dnd;
+        dndButton.SetBackgroundResource(dnd == null ? Resource.Drawable.pill_button : Resource.Drawable.pill_button_active);
 
         // The administrator can hide the settings; the setup of an unconfigured device stays reachable.
         bool settingsAllowed = service == null || service.Policy.SettingsAllowed || service.NeedsSetup;

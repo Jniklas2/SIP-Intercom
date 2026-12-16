@@ -28,38 +28,32 @@ public sealed class TrayIcon : IDisposable
     public event Action? ExitRequested;
     public event Action? UpdateCheckRequested;
 
-    /// <summary>"Nicht stören" chosen in the menu: a duration, null = until switched off, Zero = off.</summary>
-    public event Action<TimeSpan?>? DoNotDisturbRequested;
-
     private readonly MenuItem _dndMenu;
-    private readonly MenuItem _dndOff;
+    private readonly DoNotDisturb _dnd;
     private string _registrationText = "SIP-Intercom";
     private string? _dndText;
 
     /// <param name="settingsAllowed">False if the administrator hid the settings dialog.</param>
-    public TrayIcon(string configPath, string logDirectory, bool settingsAllowed = true)
+    public TrayIcon(string configPath, string logDirectory, DoNotDisturb dnd, bool settingsAllowed = true)
     {
+        _dnd = dnd;
         using (var stream = Application.GetResourceStream(new Uri("pack://application:,,,/app.ico")).Stream)
         {
             _baseIcon = new Drawing.Icon(stream, IconSize, IconSize);
         }
 
-        var menu = new ContextMenu();
+        var menu = new ContextMenu { Style = (Style)Application.Current.FindResource("DarkContextMenu") };
         menu.Items.Add(MenuItem("Öffnen", () => OpenRequested?.Invoke(), bold: true));
         if (settingsAllowed)
         {
             menu.Items.Add(MenuItem("Einstellungen …", () => SettingsRequested?.Invoke()));
         }
         _dndMenu = new MenuItem { Header = "Nicht stören" };
-        _dndMenu.Items.Add(MenuItem("30 Minuten", () => DoNotDisturbRequested?.Invoke(TimeSpan.FromMinutes(30))));
-        _dndMenu.Items.Add(MenuItem("1 Stunde", () => DoNotDisturbRequested?.Invoke(TimeSpan.FromHours(1))));
-        _dndMenu.Items.Add(MenuItem("2 Stunden", () => DoNotDisturbRequested?.Invoke(TimeSpan.FromHours(2))));
-        _dndMenu.Items.Add(MenuItem("4 Stunden", () => DoNotDisturbRequested?.Invoke(TimeSpan.FromHours(4))));
-        _dndMenu.Items.Add(MenuItem("Bis zum Ausschalten", () => DoNotDisturbRequested?.Invoke(null)));
-        _dndMenu.Items.Add(new Separator());
-        _dndOff = MenuItem("Ausschalten", () => DoNotDisturbRequested?.Invoke(TimeSpan.Zero));
-        _dndOff.IsEnabled = false;
-        _dndMenu.Items.Add(_dndOff);
+        _dndMenu.Items.Add(new Separator()); // placeholder, so it opens as a submenu
+        _dndMenu.SubmenuOpened += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, _dndMenu)) DoNotDisturbMenu.Fill(_dndMenu.Items, _dnd);
+        };
         menu.Items.Add(_dndMenu);
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Konfigurationsordner öffnen", () => OpenFolder(Path.GetDirectoryName(Path.GetFullPath(configPath))!)));
@@ -132,9 +126,9 @@ public sealed class TrayIcon : IDisposable
     public void SetDoNotDisturb(string? text)
     {
         _dndText = text;
-        _dndMenu.Header = text == null ? "Nicht stören" : "Nicht stören (" + text.Replace("Nicht stören ", "") + ")";
+        _dndMenu.Header = text == null ? "Nicht stören" : "🔕 " + text;
         _dndMenu.FontWeight = text == null ? FontWeights.Normal : FontWeights.SemiBold;
-        _dndOff.IsEnabled = text != null;
+        _dndMenu.Visibility = _dnd.Allowed ? Visibility.Visible : Visibility.Collapsed;
         UpdateToolTip();
     }
 

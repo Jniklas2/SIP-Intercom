@@ -313,8 +313,9 @@ oder ein Gespräch läuft, bekommt sie „besetzt“.
 
 ### Nicht stören
 
-Damit es nicht klingelt: unter Windows im Infobereich *Nicht stören* (30 Minuten bis 4 Stunden oder *Bis zum
-Ausschalten*), auf dem Tablet der Knopf *Nicht stören* auf dem Startbildschirm. Ein Neustart des Programms bzw. Tablets
+Damit es nicht klingelt: der Knopf *Nicht stören* im Fenster bzw. auf dem Startbildschirm des Tablets, unter Windows
+auch im Infobereich (30 Minuten bis 4 Stunden oder *Bis zum Ausschalten*). Ist es an, wird der Knopf orange und zeigt,
+bis wann. Ein Neustart des Programms bzw. Tablets
 beendet es. Dazu kommt ein Zeitplan in den Einstellungen (`DoNotDisturb.Schedule`), z. B.
 `Mo-Fr 22:00-06:30; Sa-So 00:00-24:00`: Tage `Mo Di Mi Do Fr Sa So`, Bereiche mit `-`, Listen mit `,` oder `täglich`;
 eine Zeit über Mitternacht gehört zum Tag, an dem sie beginnt. *Ausschalten* während einer geplanten Zeit gilt bis zu
@@ -323,6 +324,8 @@ deren Ende.
 `DoNotDisturb.Mode` legt fest, was ein Anruf dann tut: `silent` (Standard) zeigt ihn wie gewohnt, nur ohne Klingelton;
 `reject` weist ihn als besetzt ab, angezeigt wird nichts. Beides lässt sich wie alle Einstellungen per Vorgabe
 festlegen; im Admin-Tool gibt es einen gemeinsamen Zeitplan und je Tablet einen eigenen (Spalte *Nicht stören*).
+`DoNotDisturb.Enabled: false` nimmt die Funktion ganz heraus (kein Knopf, kein Zeitplan); im Admin-Tool für alle
+(*Auf den Tablets anbieten*) oder je Tablet (Spalte *NS aus*), für Windows über die Vorgaben.
 
 ## Fehlersuche
 

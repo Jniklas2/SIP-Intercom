@@ -34,7 +34,7 @@ public sealed class SettingsActivity : Activity
     private EditText _server = null!, _port = null!, _user = null!, _password = null!, _authUser = null!, _localPort = null!;
     private EditText _stations = null!, _dtmfCode = null!, _updateSource = null!, _dndSchedule = null!;
     private Spinner _transport = null!, _dtmfMode = null!, _dndMode = null!;
-    private CheckBox _startOnBoot = null!, _verbose = null!;
+    private CheckBox _startOnBoot = null!, _verbose = null!, _dndEnabled = null!;
     private TextView _error = null!;
 
     protected override void OnCreate(Bundle? savedInstanceState)
@@ -54,6 +54,7 @@ public sealed class SettingsActivity : Activity
         _transport = FindViewById<Spinner>(Resource.Id.transport)!;
         _dtmfMode = FindViewById<Spinner>(Resource.Id.dtmf_mode)!;
         _dndSchedule = FindViewById<EditText>(Resource.Id.dnd_schedule)!;
+        _dndEnabled = FindViewById<CheckBox>(Resource.Id.dnd_enabled)!;
         _dndMode = FindViewById<Spinner>(Resource.Id.dnd_mode)!;
         _startOnBoot = FindViewById<CheckBox>(Resource.Id.start_on_boot)!;
         _verbose = FindViewById<CheckBox>(Resource.Id.verbose)!;
@@ -79,6 +80,7 @@ public sealed class SettingsActivity : Activity
         _fields["Door.DtmfCode"] = _dtmfCode;
         _fields["Door.DtmfMode"] = _dtmfMode;
         _fields["Update.Source"] = _updateSource;
+        _fields["DoNotDisturb.Enabled"] = _dndEnabled;
         _fields["DoNotDisturb.Schedule"] = _dndSchedule;
         _fields["DoNotDisturb.Mode"] = _dndMode;
         _fields[ConfigPolicy.AutostartKey] = _startOnBoot;
@@ -123,6 +125,7 @@ public sealed class SettingsActivity : Activity
         _dtmfCode.Text = _config.Door.DtmfCode;
         _dtmfMode.SetSelection(_config.Door.DtmfMode == DtmfMode.Info ? 1 : 0);
         _updateSource.Text = _config.Update.Source ?? "";
+        _dndEnabled.Checked = _config.DoNotDisturb.Enabled;
         _dndSchedule.Text = _config.DoNotDisturb.Schedule ?? "";
         _dndMode.SetSelection(_config.DoNotDisturb.Mode == DoNotDisturbMode.Reject ? 1 : 0);
         _startOnBoot.Checked = _policy.EnforcedAutostart ?? Prefs.StartOnBoot(this);
@@ -200,6 +203,7 @@ public sealed class SettingsActivity : Activity
         _config.Door.DtmfMode = _dtmfMode.SelectedItemPosition == 1 ? DtmfMode.Info : DtmfMode.Rfc2833;
         _config.Logging.Verbose = _verbose.Checked;
         _config.Update.Source = string.IsNullOrWhiteSpace(_updateSource.Text) ? null : _updateSource.Text.Trim();
+        _config.DoNotDisturb.Enabled = _dndEnabled.Checked;
         _config.DoNotDisturb.Schedule = string.IsNullOrWhiteSpace(_dndSchedule.Text) ? null : _dndSchedule.Text.Trim();
         _config.DoNotDisturb.Mode = _dndMode.SelectedItemPosition == 1 ? DoNotDisturbMode.Reject : DoNotDisturbMode.Silent;
         if (!QuietSchedule.TryParse(_config.DoNotDisturb.Schedule, out _, out var scheduleError))

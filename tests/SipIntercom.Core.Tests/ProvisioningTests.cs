@@ -67,6 +67,10 @@ public sealed class ProvisioningTests
         profile.Tablets[0].DndSchedule = "täglich 12:00-13:00";
         Assert.Equal("täglich 12:00-13:00", profile.BuildConfig(profile.Tablets[0]).DoNotDisturb.Schedule);
 
+        profile.Tablets[0].DndOff = true;
+        Assert.False(profile.BuildConfig(profile.Tablets[0]).DoNotDisturb.Enabled);
+        Assert.True(ConfigPolicy.Parse(profile.BuildPolicy(profile.BuildConfig(profile.Tablets[0]))).IsEnforced("DoNotDisturb.Enabled"));
+
         profile.Tablets[0].DndSchedule = "abends";
         Assert.Throws<ConfigException>(() => profile.BuildConfig(profile.Tablets[0]));
     }

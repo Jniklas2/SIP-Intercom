@@ -55,6 +55,7 @@ public partial class SetupWindow : Window
         DtmfModeBox.SelectedIndex = config.Door.DtmfMode == DtmfMode.Info ? 1 : 0;
         StartMinimizedBox.IsChecked = config.Ui.StartMinimized;
         UpdateSourceBox.Text = config.Update.Source ?? "";
+        DndEnabledBox.IsChecked = config.DoNotDisturb.Enabled;
         DndScheduleBox.Text = config.DoNotDisturb.Schedule ?? "";
         DndModeBox.SelectedIndex = config.DoNotDisturb.Mode == DoNotDisturbMode.Reject ? 1 : 0;
         AutostartBox.IsChecked = policy.EnforcedAutostart ?? (firstRun ? policy.DefaultAutostart ?? true : Autostart.IsEnabled());
@@ -72,6 +73,7 @@ public partial class SetupWindow : Window
         Lock(AutostartBox, ConfigPolicy.AutostartKey);
         Lock(StartMinimizedBox, "Ui.StartMinimized");
         Lock(UpdateSourceBox, "Update.Source");
+        Lock(DndEnabledBox, "DoNotDisturb.Enabled");
         Lock(DndScheduleBox, "DoNotDisturb.Schedule");
         Lock(DndModeBox, "DoNotDisturb.Mode");
 
@@ -113,6 +115,7 @@ public partial class SetupWindow : Window
         _config.Door.DtmfMode = DtmfModeBox.SelectedIndex == 1 ? DtmfMode.Info : DtmfMode.Rfc2833;
         _config.Ui.StartMinimized = StartMinimizedBox.IsChecked == true;
         _config.Update.Source = string.IsNullOrWhiteSpace(UpdateSourceBox.Text) ? null : UpdateSourceBox.Text.Trim();
+        _config.DoNotDisturb.Enabled = DndEnabledBox.IsChecked == true;
         _config.DoNotDisturb.Schedule = string.IsNullOrWhiteSpace(DndScheduleBox.Text) ? null : DndScheduleBox.Text.Trim();
         _config.DoNotDisturb.Mode = DndModeBox.SelectedIndex == 1 ? DoNotDisturbMode.Reject : DoNotDisturbMode.Silent;
 

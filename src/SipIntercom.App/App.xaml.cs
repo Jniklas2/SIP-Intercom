@@ -113,12 +113,11 @@ public partial class App : Application
 
         _videoAvailable = InitialiseFFmpeg();
 
-        _tray = new TrayIcon(_configPath, LogDirectory, _policy.SettingsAllowed);
+        _tray = new TrayIcon(_configPath, LogDirectory, _dnd, _policy.SettingsAllowed);
         _tray.OpenRequested += ShowMainWindow;
         _tray.SettingsRequested += OpenSettings;
         _tray.ExitRequested += ExitApplication;
         _tray.UpdateCheckRequested += CheckForUpdatesNow;
-        _tray.DoNotDisturbRequested += OnDoNotDisturbRequested;
         _dnd.Changed += () => Dispatcher.BeginInvoke(ShowDoNotDisturb);
         _dndTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _dndTimer.Tick += (_, _) => ShowDoNotDisturb();
@@ -131,15 +130,18 @@ public partial class App : Application
         }
     }
 
-    private void OnDoNotDisturbRequested(TimeSpan? duration)
-    {
-        if (duration == TimeSpan.Zero) _dnd.Disable();
-        else if (duration is { } d) _dnd.EnableFor(d);
-        else _dnd.EnableUntilOff();
-        _logger.LogInformation("Do not disturb: {State}.", _dnd.Describe() ?? "off");
-    }
+    private string? _lastDnd;
 
-    private void ShowDoNotDisturb() => _tray?.SetDoNotDisturb(_dnd.Describe());
+    private void ShowDoNotDisturb()
+    {
+        var state = _dnd.Describe();
+        if (state != _lastDnd)
+        {
+            _logger.LogInformation("Do not disturb: {State}.", state ?? "off");
+            _lastDnd = state;
+        }
+        _tray?.SetDoNotDisturb(state);
+    }
 
     /// <summary>The start with Windows points to the exe that set it; after installing or moving it, follow along.</summary>
     private void RepairAutostart()
@@ -424,6 +426,7 @@ public partial class App : Application
         var phone = new IntercomPhone(config, mediaFactory, _loggerFactory.CreateLogger("Phone"));
         _dnd.Configure(config.DoNotDisturb);
         phone.DoNotDisturb = _dnd;
+        ShowDoNotDisturb();
         var window = new MainWindow(phone, config, _videoAvailable, _dnd);
         window.HiddenToTray += OnHiddenToTray;
         phone.RegistrationChanged += (state, detail) => Dispatcher.BeginInvoke(() =>

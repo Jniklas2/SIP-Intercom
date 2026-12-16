@@ -165,6 +165,8 @@
 
                     <GroupBox Header="Nicht stören">
                         <StackPanel>
+                            <CheckBox x:Name="DndEnabled" Content="Auf den Tablets anbieten"
+                                      ToolTip="Aus = kein Knopf und kein Zeitplan. Einzelne Tablets lassen sich in der Liste (Spalte „NS aus“) ausnehmen." />
                             <DockPanel ToolTip="Für alle Tablets ohne eigenen Zeitplan (Spalte „Nicht stören“ in der Liste). Z. B. „Mo-Fr 22:00-06:30; Sa-So 00:00-24:00“, leer = keiner.">
                                 <TextBlock Style="{StaticResource Label}" Text="Zeitplan" Width="90" />
                                 <TextBox x:Name="DndSchedule" />
@@ -235,7 +237,8 @@
                         <DataGridTextColumn Header="Nebenstelle" Binding="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Width="80" />
                         <DataGridTextColumn Header="Passwort" Binding="{Binding Password, UpdateSourceTrigger=PropertyChanged}" Width="100" />
                         <DataGridTextColumn Header="Auth-Benutzer" Binding="{Binding AuthUsername, UpdateSourceTrigger=PropertyChanged}" Width="80" />
-                        <DataGridTextColumn Header="Nicht stören" Binding="{Binding DndSchedule, UpdateSourceTrigger=PropertyChanged}" Width="130" />
+                        <DataGridTextColumn Header="Nicht stören" Binding="{Binding DndSchedule, UpdateSourceTrigger=PropertyChanged}" Width="120" />
+                        <DataGridCheckBoxColumn Header="NS aus" Binding="{Binding DndOff, UpdateSourceTrigger=PropertyChanged}" Width="50" />
                         <DataGridTextColumn Header="Status" Binding="{Binding Status}" IsReadOnly="True" Width="140" />
                     </DataGrid.Columns>
                 </DataGrid>

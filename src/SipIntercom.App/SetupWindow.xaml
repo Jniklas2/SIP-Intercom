@@ -119,6 +119,7 @@
 
         <GroupBox Header="Nicht stören (optional)">
             <StackPanel>
+                <CheckBox x:Name="DndEnabledBox" Content="„Nicht stören“ anbieten (Knopf im Fenster und Menü im Infobereich)" Margin="0,0,0,4" />
                 <TextBox x:Name="DndScheduleBox" ToolTip="Zeiten, in denen es nicht klingelt, z. B. Mo-Fr 22:00-06:30; Sa-So 00:00-24:00" />
                 <ComboBox x:Name="DndModeBox" Margin="0,4,0,0">
                     <ComboBoxItem Content="Anrufe ohne Klingelton anzeigen" />

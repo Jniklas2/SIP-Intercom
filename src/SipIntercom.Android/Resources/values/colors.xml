@@ -6,4 +6,5 @@
     <color name="reject">#C62828</color>
     <color name="door">#1565C0</color>
     <color name="neutral">#455A64</color>
+    <color name="dnd">#EF6C00</color>
 </resources>

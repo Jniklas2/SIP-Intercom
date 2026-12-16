@@ -130,9 +130,16 @@ public partial class MainWindow : Window
     private void ShowDnd()
     {
         var text = _dnd.Describe();
-        DndText.Text = text == null ? "" : "🔕 " + text + (_dnd.Mode == DoNotDisturbMode.Reject ? " (Anrufe werden abgewiesen)" : " (ohne Klingelton)");
+        DndButton.Visibility = _dnd.Allowed ? Visibility.Visible : Visibility.Collapsed;
+        DndButton.Content = text == null ? "🔕  Nicht stören" : "🔕  " + text;
+        DndButton.Background = text == null
+            ? new SolidColorBrush(Color.FromRgb(0x37, 0x47, 0x4F))
+            : new SolidColorBrush(Color.FromRgb(0xEF, 0x6C, 0x00));
+        DndText.Text = text == null ? "" : _dnd.Mode == DoNotDisturbMode.Reject ? "Anrufe werden abgewiesen" : "Anrufe kommen ohne Klingelton";
         DndText.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    private void OnDndClick(object sender, RoutedEventArgs e) => DoNotDisturbMenu.Open(DndButton, _dnd);
 
     private void ShowCall(CallerInfo caller)
     {

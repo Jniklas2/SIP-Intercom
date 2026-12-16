@@ -88,6 +88,20 @@ public sealed class DoNotDisturbTests
     }
 
     [Fact]
+    public void Switched_off_by_the_settings_it_never_applies()
+    {
+        var now = At(14, 23);
+        var dnd = new DoNotDisturb(() => now);
+        dnd.EnableUntilOff();
+        dnd.Configure(new DoNotDisturbSettings { Enabled = false, Schedule = "täglich 00:00-24:00" });
+
+        Assert.False(dnd.Allowed);
+        Assert.False(dnd.IsActive);
+        dnd.EnableFor(TimeSpan.FromHours(1));
+        Assert.False(dnd.IsActive);
+    }
+
+    [Fact]
     public void Config_json_keeps_the_settings()
     {
         var config = new IntercomConfig();
@@ -95,9 +109,11 @@ public sealed class DoNotDisturbTests
         config.Sip.Username = "201";
         config.DoNotDisturb.Schedule = "Sa-So 00:00-24:00";
         config.DoNotDisturb.Mode = DoNotDisturbMode.Reject;
+        config.DoNotDisturb.Enabled = false;
 
         var back = IntercomConfig.Parse(ConfigStore.ToJson(config));
         Assert.Equal("Sa-So 00:00-24:00", back.DoNotDisturb.Schedule);
         Assert.Equal(DoNotDisturbMode.Reject, back.DoNotDisturb.Mode);
+        Assert.False(back.DoNotDisturb.Enabled);
     }
 }

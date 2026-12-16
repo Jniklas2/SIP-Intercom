@@ -60,6 +60,7 @@ public partial class MainWindow : Window
         UpdateInterval.Text = p.UpdateCheckIntervalHours.ToString();
         RingtoneFile.Text = p.RingtoneFile ?? "";
         StartOnBoot.IsChecked = p.StartOnBoot;
+        DndEnabled.IsChecked = p.DndEnabled;
         DndSchedule.Text = p.DndSchedule ?? "";
         DndMode.SelectedIndex = p.DndMode == DoNotDisturbMode.Reject ? 1 : 0;
         Verbose.IsChecked = p.Verbose;
@@ -97,6 +98,7 @@ public partial class MainWindow : Window
             UpdateCheckIntervalHours = Number(UpdateInterval),
             RingtoneFile = string.IsNullOrWhiteSpace(RingtoneFile.Text) ? null : RingtoneFile.Text.Trim(),
             StartOnBoot = StartOnBoot.IsChecked == true,
+            DndEnabled = DndEnabled.IsChecked == true,
             DndSchedule = string.IsNullOrWhiteSpace(DndSchedule.Text) ? null : DndSchedule.Text.Trim(),
             DndMode = DndMode.SelectedIndex == 1 ? DoNotDisturbMode.Reject : DoNotDisturbMode.Silent,
             Verbose = Verbose.IsChecked == true,
@@ -458,6 +460,7 @@ public sealed class TabletRow : INotifyPropertyChanged
     public string Password { get; set; } = "";
     public string? AuthUsername { get; set; }
     public string? DndSchedule { get; set; }
+    public bool DndOff { get; set; }
 
     public string Status
     {
@@ -473,6 +476,7 @@ public sealed class TabletRow : INotifyPropertyChanged
     {
         Address = t.Address, Note = t.Note, Username = t.Username, Password = t.Password, AuthUsername = t.AuthUsername,
         DndSchedule = t.DndSchedule,
+        DndOff = t.DndOff,
     };
 
     public TabletEntry ToEntry() => new()
@@ -480,5 +484,6 @@ public sealed class TabletRow : INotifyPropertyChanged
         Address = Address.Trim(), Note = Note, Username = Username.Trim(), Password = Password,
         AuthUsername = string.IsNullOrWhiteSpace(AuthUsername) ? null : AuthUsername.Trim(),
         DndSchedule = string.IsNullOrWhiteSpace(DndSchedule) ? null : DndSchedule.Trim(),
+        DndOff = DndOff,
     };
 }
