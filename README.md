@@ -219,7 +219,11 @@ liegen im Speicher der App (`appsettings.json`, gleiches Format wie unter Window
 z. B. `http://intranet/sipintercom/`. Die App prüft eine Minute nach dem Start und danach alle
 `Update.CheckIntervalHours` Stunden, lädt eine andere APK, prüft die Prüfsumme und installiert sie, sobald weder ein
 Anruf klingelt noch ein Gespräch läuft. Von Hand: *Nach Updates suchen* unten in den Einstellungen (Benutzer und Admin). Daneben steht, wann zuletzt geprüft wurde und wann die nächste Prüfung ansteht; dasselbe zeigt *Status abfragen* im Admin-Tool. Die Einstellungen
-bleiben bei Updates erhalten.
+bleiben bei Updates erhalten. Schlägt eine Prüfung fehl, versucht die App es nach 15 Minuten erneut.
+
+HTTPS: Die App vertraut den Roots von Android und zusätzlich der *GlobalSign Root E46*, die Android 10 noch nicht
+kennt (`Resources/xml/network_security_config.xml`). Für einen Server mit einer Root, die auch dort fehlt, das
+Zertifikat als `.pem` nach `Resources/raw` legen und in dieser Datei eintragen.
 
 Ohne weiteres fragt Android bei jedem Update am Tablet nach (und beim ersten Mal, ob die App Apps installieren darf).
 **Ohne Rückfrage** geht es, wenn die App Geräteeigentümer (Device Owner) ist. Das wird einmalig per adb eingerichtet,

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Vertrauenswürdige Zertifikate der App:
+  - System-Roots wie üblich.
+  - Zusätzlich GlobalSign Root E46 (SHA-256 CB:B9:C4:4D:84:B8:04:3E:10:50:EA:31:A6:9F:51:49:55:D7:BF:D2:E2:C6:B4:93:01:01:9A:D6:1D:9F:50:58),
+    die Android 10 noch nicht kennt; damit signierte Update-Server (z. B. GlobalSign GCC E46 OV TLS CA 2025) gehen sonst nicht.
+  http ist erlaubt, weil die Update-Quelle auch ein interner http-Server sein darf.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/globalsign_root_e46" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
