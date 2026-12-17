@@ -70,6 +70,13 @@ public sealed class AppUpdater : IDisposable
         _ = LoopAsync(_cts.Token);
     }
 
+    /// <summary>After a failed check (e.g. network not up yet after booting) the next try comes this soon.</summary>
+    private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Checks after the start and then every <see cref="UpdateSettings.CheckIntervalHours"/> hours. No error ends
+    /// the loop: after a failed check it tries again after <see cref="RetryAfterFailure"/>.
+    /// </summary>
     private async Task LoopAsync(CancellationToken ct)
     {
         try
@@ -77,15 +84,33 @@ public sealed class AppUpdater : IDisposable
             await Task.Delay(FirstCheckDelay, ct);
             while (!ct.IsCancellationRequested)
             {
-                await CheckAsync();
-                if (_settings.CheckIntervalHours <= 0)
+                bool failed;
+                try
+                {
+                    failed = (await CheckAsync()).StartsWith(FailedPrefix, StringComparison.Ordinal);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Update check crashed.");
+                    failed = true;
+                }
+
+                TimeSpan wait;
+                if (failed)
+                {
+                    wait = RetryAfterFailure;
+                }
+                else if (_settings.CheckIntervalHours > 0)
+                {
+                    wait = TimeSpan.FromHours(_settings.CheckIntervalHours);
+                }
+                else
                 {
                     Info.Planned(null);
                     return;
                 }
-                var interval = TimeSpan.FromHours(_settings.CheckIntervalHours);
-                Info.Planned(DateTimeOffset.Now + interval);
-                await Task.Delay(interval, ct);
+                Info.Planned(DateTimeOffset.Now + wait);
+                await Task.Delay(wait, ct);
             }
         }
         catch (OperationCanceledException)
@@ -93,7 +118,8 @@ public sealed class AppUpdater : IDisposable
         }
     }
 
-    /// <summary>Checks now, downloads and installs a different APK. Returns a sentence for the user.</summary>
+    private const string FailedPrefix = "Update fehlgeschlagen";
+
     /// <summary>Last and next check, kept across restarts of the updater (e.g. after saving the settings).</summary>
     public static UpdateCheckInfo Info { get; } = new();
 
@@ -161,8 +187,9 @@ public sealed class AppUpdater : IDisposable
         {
             return "";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
+            // Also Android's own errors (Java exceptions from the HTTP stack, e.g. no network or a TLS problem).
             _logger.LogWarning(ex, "Update check failed.");
             return "Update fehlgeschlagen: " + ex.Message;
         }

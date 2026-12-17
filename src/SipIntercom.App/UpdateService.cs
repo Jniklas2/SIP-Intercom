@@ -33,10 +33,29 @@ public sealed class UpdateService : IDisposable
         _timer = new DispatcherTimer { Interval = FirstCheckDelay };
         _timer.Tick += async (_, _) =>
         {
-            _timer.Interval = TimeSpan.FromHours(Math.Max(1, _settings.CheckIntervalHours));
-            _timer.IsEnabled = _settings.CheckIntervalHours > 0;
-            Info.Planned(_timer.IsEnabled ? DateTimeOffset.Now + _timer.Interval : null);
-            await CheckAsync();
+            _timer.Stop();
+            bool failed;
+            try
+            {
+                failed = (await CheckAsync()).StartsWith("Update fehlgeschlagen", StringComparison.Ordinal);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Update check crashed.");
+                failed = true;
+            }
+            if (_disposed) return;
+
+            // After a failure (e.g. share or server not reachable yet) try again soon, otherwise at the interval.
+            if (failed) _timer.Interval = TimeSpan.FromMinutes(15);
+            else if (_settings.CheckIntervalHours > 0) _timer.Interval = TimeSpan.FromHours(_settings.CheckIntervalHours);
+            else
+            {
+                Info.Planned(null);
+                return;
+            }
+            Info.Planned(DateTimeOffset.Now + _timer.Interval);
+            _timer.Start();
         };
     }
 
@@ -123,7 +142,7 @@ public sealed class UpdateService : IDisposable
         {
             return "";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             _logger.LogWarning(ex, "Update check failed.");
             return "Update fehlgeschlagen: " + ex.Message;
