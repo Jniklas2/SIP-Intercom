@@ -28,6 +28,11 @@ public static class Prefs
 
     public static void SetKiosk(Context context, bool value) => Get(context).Edit()!.PutBoolean("kiosk", value)!.Apply();
 
+    /// <summary>Daily restart time "HH:mm" (only as device owner); null = never (until the admin tool sets one).</summary>
+    public static string? RestartTime(Context context) => Get(context).GetString("restartTime", null);
+
+    public static void SetRestartTime(Context context, string? value) => Get(context).Edit()!.PutString("restartTime", value)!.Apply();
+
     /// <summary>Asked once for "Über anderen Apps einblenden".</summary>
     public static bool AskedOverlay(Context context) => Get(context).GetBoolean("askedOverlay", false);
 

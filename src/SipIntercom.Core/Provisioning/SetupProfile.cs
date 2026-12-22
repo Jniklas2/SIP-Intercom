@@ -57,6 +57,11 @@ public sealed class SetupProfile
     /// <summary>Time server for the tablets (host name or IP); empty = Android's default.</summary>
     public string? NtpServer { get; set; }
 
+    /// <summary>
+    /// Daily restart of the tablets at this local time ("HH:mm", device owner only); empty = never.
+    /// </summary>
+    public string? RestartTime { get; set; } = "00:00";
+
     /// <summary>Start after the tablet booted.</summary>
     public bool StartOnBoot { get; set; } = true;
 
@@ -150,6 +155,10 @@ public sealed class SetupProfile
         if (!string.IsNullOrWhiteSpace(NtpServer) && !IsHostName(NtpServer.Trim()))
         {
             throw new ConfigException("NTP-Server: bitte nur einen Hostnamen oder eine IP-Adresse eintragen, z. B. ntp.firma.local.");
+        }
+        if (!DailyRestart.TryParse(RestartTime, out _))
+        {
+            throw new ConfigException("Täglicher Neustart: bitte als Uhrzeit „HH:mm“ eintragen (z. B. 00:00), leer = nie.");
         }
         if (!string.IsNullOrWhiteSpace(AdminPin) && (AdminPin.Trim().Length < MinPinLength || !AdminPin.Trim().All(char.IsAsciiDigit)))
         {

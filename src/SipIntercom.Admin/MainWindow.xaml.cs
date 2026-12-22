@@ -60,6 +60,7 @@ public partial class MainWindow : Window
         UpdateInterval.Text = p.UpdateCheckIntervalHours.ToString();
         RingtoneFile.Text = p.RingtoneFile ?? "";
         StartOnBoot.IsChecked = p.StartOnBoot;
+        RestartTime.Text = p.RestartTime ?? "";
         DndEnabled.IsChecked = p.DndEnabled;
         SetClock.IsChecked = p.SetClock;
         NtpServer.Text = p.NtpServer ?? "";
@@ -100,6 +101,7 @@ public partial class MainWindow : Window
             UpdateCheckIntervalHours = Number(UpdateInterval),
             RingtoneFile = string.IsNullOrWhiteSpace(RingtoneFile.Text) ? null : RingtoneFile.Text.Trim(),
             StartOnBoot = StartOnBoot.IsChecked == true,
+            RestartTime = RestartTime.Text.Trim(),
             DndEnabled = DndEnabled.IsChecked == true,
             SetClock = SetClock.IsChecked == true,
             NtpServer = string.IsNullOrWhiteSpace(NtpServer.Text) ? null : NtpServer.Text.Trim(),

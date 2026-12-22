@@ -161,6 +161,10 @@
                                 <TextBox x:Name="UpdateSource" />
                             </DockPanel>
                             <CheckBox x:Name="StartOnBoot" Content="Nach dem Einschalten starten" />
+                            <DockPanel ToolTip="Uhrzeit (HH:mm), zu der jedes Tablet täglich neu startet, z. B. 00:00; leer = nie. Nur als Geräteeigentümer. Läuft gerade ein Gespräch, startet das Tablet erst danach neu.">
+                                <TextBlock Style="{StaticResource Label}" Text="Täglicher Neustart" Width="120" />
+                                <TextBox x:Name="RestartTime" />
+                            </DockPanel>
                         </StackPanel>
                     </GroupBox>
 

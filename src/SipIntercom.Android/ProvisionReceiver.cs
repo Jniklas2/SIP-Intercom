@@ -14,6 +14,7 @@ namespace SipIntercom.Android;
 /// <item><c>policy</c>: policy.json, Base64 (UTF-8); <c>--ez clearPolicy true</c> removes the administrator settings.</item>
 /// <item><c>pin</c>: new admin PIN (at least four digits).</item>
 /// <item><c>kiosk</c>, <c>startOnBoot</c>: booleans (<c>--ez</c>).</item>
+/// <item><c>restartTime</c>: daily restart at "HH:mm", <c>off</c> = never (device owner only).</item>
 /// <item><c>timeMillis</c> (<c>--el</c>, Unix ms) and <c>timeZone</c> (IANA, e.g. Europe/Berlin): set the clock (device owner only).</item>
 /// <item><c>allowSettings</c> (<c>--ez</c>): show or hide "Einstellungen" without touching the other administrator settings.</item>
 /// <item><c>status</c> (<c>--ez</c>): only report the state (version, registration, device owner, …).</item>
@@ -48,6 +49,12 @@ public sealed class ProvisionReceiver : BroadcastReceiver
                 throw new ConfigException($"Die PIN muss aus mindestens {AdminPolicy.MinPinLength} Ziffern bestehen.");
             }
 
+            string? restartTime = intent.GetStringExtra("restartTime");
+            if (!DailyRestart.TryParse(restartTime, out _))
+            {
+                throw new ConfigException($"Neustart-Uhrzeit „{restartTime}“ ist ungültig (HH:mm).");
+            }
+
             if (config != null)
             {
                 ConfigStore.Save(config, IntercomService.ConfigPath(context));
@@ -74,6 +81,11 @@ public sealed class ProvisionReceiver : BroadcastReceiver
                 done.Add("Autostart " + (Prefs.StartOnBoot(context) ? "an" : "aus"));
             }
 
+            if (restartTime != null)
+            {
+                Prefs.SetRestartTime(context, restartTime);
+                done.Add("Neustart " + NightlyRestart.Describe(context));
+            }
             if (intent.HasExtra("allowSettings"))
             {
                 bool allow = intent.GetBooleanExtra("allowSettings", true);
@@ -92,6 +104,7 @@ public sealed class ProvisionReceiver : BroadcastReceiver
             if (done.Count > 0)
             {
                 DeviceOwner.Apply(context, logger);
+                NightlyRestart.Schedule(context, logger); // after the clock and time zone were set
                 MainActivity.KioskChanged();
                 IntercomService.Restart(context);
                 var owner = DeviceOwner.IsDeviceOwner(context) ? "Geräteeigentümer" : "kein Geräteeigentümer";
@@ -184,6 +197,7 @@ public sealed class ProvisionReceiver : BroadcastReceiver
         lines.Add("Geräteeigentümer: " + (DeviceOwner.IsDeviceOwner(context) ? "ja" : "nein") +
                   ", Kiosk: " + (DeviceOwner.KioskActive(context) ? "an" : "aus") +
                   ", Autostart: " + (AdminPolicy.StartOnBoot(context) ? "an" : "aus"));
+        lines.Add("Neustart: " + NightlyRestart.Describe(context));
         lines.Add("Vorgaben: " + (File.Exists(AdminPolicy.PolicyPath(context)) ? "ja" : "keine") +
                   ", Admin-PIN: " + (AdminPolicy.HasPin(context) ? "gesetzt" : "keine") +
                   ", Über anderen Apps: " + (Prefs.CanComeToFront(context) ? "ja" : "nein"));

@@ -1,5 +1,6 @@
 using Android.App;
 using Android.Content;
+using Microsoft.Extensions.Logging;
 
 namespace SipIntercom.Android;
 
@@ -19,6 +20,12 @@ public sealed class BootReceiver : BroadcastReceiver
         if (!booted || startOnBoot)
         {
             IntercomService.Start(context);
+        }
+        else
+        {
+            // Alarms do not survive a reboot; otherwise the service sets it.
+            Logging.Initialise(Path.Combine(context.FilesDir!.AbsolutePath, "logs"));
+            NightlyRestart.Schedule(context, Logging.Factory.CreateLogger("Restart"));
         }
         // After booting and after an update (which closes the app) the screen comes back, as on a kiosk.
         if (startOnBoot && Prefs.CanComeToFront(context))

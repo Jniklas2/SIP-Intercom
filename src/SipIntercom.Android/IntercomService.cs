@@ -84,6 +84,7 @@ public sealed class IntercomService : Service
         _logger.LogInformation("SIP-Intercom {Version} (Android {Release}, {Model}) starting.", version, Build.VERSION.Release, Build.Model);
 
         DeviceOwner.Apply(this, _logger);
+        NightlyRestart.Schedule(this, _logger);
         CreateChannels();
         StartForeground(StatusNotificationId, BuildStatusNotification());
 

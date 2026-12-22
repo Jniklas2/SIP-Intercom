@@ -117,6 +117,10 @@ public sealed class TabletProvisioner
                 "--es", "config", Base64(ConfigStore.ToJson(config)),
                 "--ez", "kiosk", profile.Kiosk ? "true" : "false",
                 "--ez", "startOnBoot", profile.StartOnBoot ? "true" : "false",
+                // Normalised to "HH:mm"; "off" instead of an empty extra, which the device's shell would lose.
+                "--es", "restartTime", DailyRestart.TryParse(profile.RestartTime, out var restart) && restart is { } at
+                    ? at.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                    : DailyRestart.Off,
             };
             // An empty extra would get lost on the device's shell, so "no policy" has its own flag.
             args.AddRange(policy.Length == 0 ? ["--ez", "clearPolicy", "true"] : ["--es", "policy", Base64(policy)]);

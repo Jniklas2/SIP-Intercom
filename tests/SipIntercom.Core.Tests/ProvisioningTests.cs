@@ -200,6 +200,48 @@ public sealed class ProvisioningTests
     }
 
     [Theory]
+    [InlineData("00:00", "00:00")]
+    [InlineData(" 3:30 ", "03:30")]
+    [InlineData("", "off")]
+    [InlineData(null, "off")]
+    public async Task Daily_restart_is_sent(string? setting, string sent)
+    {
+        var adb = new FakeAdb();
+        var profile = Profile();
+        profile.RestartTime = setting;
+        profile = SetupProfile.Parse(profile.ToJson());
+
+        await new TabletProvisioner(adb.Run, _ => { }).RunAsync(profile, profile.Tablets[0], CancellationToken.None);
+
+        var broadcast = adb.Calls.Single(c => c.Contains("broadcast")).ToList();
+        Assert.Equal(sent, broadcast[broadcast.IndexOf("restartTime") + 1]);
+    }
+
+    [Fact]
+    public void Daily_restart_defaults_to_midnight_also_for_older_profiles() =>
+        Assert.Equal("00:00", SetupProfile.Parse("{}").RestartTime);
+
+    [Theory]
+    [InlineData("24:00")]
+    [InlineData("0")]
+    [InlineData("00:00; reboot")]
+    public void Bad_restart_time_is_refused(string time)
+    {
+        var profile = Profile();
+        profile.RestartTime = time;
+        Assert.Throws<ConfigException>(() => profile.BuildConfig(profile.Tablets[0]));
+    }
+
+    [Fact]
+    public void Next_restart_is_always_in_the_future()
+    {
+        var midnight = new TimeOnly(0, 0);
+        Assert.Equal(new DateTime(2026, 12, 23), DailyRestart.Next(new DateTime(2026, 12, 22, 10, 0, 0), midnight));
+        Assert.Equal(new DateTime(2026, 12, 24), DailyRestart.Next(new DateTime(2026, 12, 23), midnight));
+        Assert.Equal(new DateTime(2026, 12, 22, 23, 30, 0), DailyRestart.Next(new DateTime(2026, 12, 22, 10, 0, 0), new TimeOnly(23, 30)));
+    }
+
+    [Theory]
     [InlineData("ntp.firma.local; reboot")]
     [InlineData("ntp server")]
     [InlineData("$(id)")]
